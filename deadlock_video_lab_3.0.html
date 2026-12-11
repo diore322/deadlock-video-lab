@@ -1911,7 +1911,7 @@ async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames =
     if (selected.length >= maxFrames) break;
   }
   const parts = [{ text: prompt + (selected.length
-    ? \`\n\nК изображениям приложены \${selected.length} сохранённых кадров. Учитывай их визуальное содержимое и таймкоды.\`
+    ? `\n\nК изображениям приложены ${selected.length} сохранённых кадров. Учитывай их визуальное содержимое и таймкоды.`
     : '\n\nИзображения кадров не сохранены; не делай выводов о визуальных событиях, которых нет в отметках и заметках.') }];
   for (const frame of selected) {
     if (!/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.test(frame.dataUrl)) continue;
@@ -1929,7 +1929,7 @@ async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames =
       const optimized = canvas.toDataURL('image/jpeg', 0.72);
       const encoded = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(optimized);
       if (!encoded) continue;
-      parts.push({ text: \`Кадр на таймкоде \${fmt(frame.time)}:\` });
+      parts.push({ text: `Кадр на таймкоде ${fmt(frame.time)}:` });
       parts.push({ inlineData: { mimeType: 'image/jpeg', data: encoded[1] } });
     } catch (err) {
       console.warn('Не удалось подготовить кадр для Gemini:', err);
