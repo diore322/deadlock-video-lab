@@ -1989,7 +1989,7 @@ async function aiAnalyze() {
 
     const data = await aiFetch(`/models/${GEMINI_MODEL}:generateContent`, {
       contents: [{ parts }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }
+      generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: 'MEDIUM' } }
     }, apiKey);
 
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -2131,7 +2131,7 @@ async function coachAnalyze() {
 
     const data = await aiFetch(`/models/${GEMINI_MODEL}:generateContent`, {
       contents: [{ parts }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 8192 }
+      generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: 'MEDIUM' } }
     }, apiKey, coachAbortController.signal);
 
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
