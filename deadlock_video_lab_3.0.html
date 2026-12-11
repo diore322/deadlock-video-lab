@@ -1810,7 +1810,10 @@ function setupUI() {
 
   // AI-анализ
   $('#aiAnalyze').onclick = aiAnalyze;
-  $('#aiCancel').onclick = () => {\n    if (aiAbortController) { aiAbortController.abort(); aiAbortController = null; }\n    if (coachAbortController) { coachAbortController.abort(); coachAbortController = null; }\n  };
+  $('#aiCancel').onclick = () => {
+    if (aiAbortController) { aiAbortController.abort(); aiAbortController = null; }
+    if (coachAbortController) { coachAbortController.abort(); coachAbortController = null; }
+  };
   $('#aiTestKey').onclick = async () => {
     const key = $('#aiKey').value.trim();
     if (!key) { toast('Введите ключ', 'err'); return; }
@@ -1884,7 +1887,7 @@ let aiAbortController = null;
 let coachAbortController = null;
 
 async function aiFetch(endpoint, body, apiKey, signal = aiAbortController?.signal) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta${endpoint}?key=${apiKey}`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta${endpoint}?key=${encodeURIComponent(apiKey)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -1898,14 +1901,20 @@ async function aiFetch(endpoint, body, apiKey, signal = aiAbortController?.signa
 }
 
 async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames = 12) {
-  const frameStep = granularity === 'fine' ? 1 : 10;
-  const selected = frames.filter((f, i) => i % frameStep === 0 && f.dataUrl).slice(0, maxFrames);
+  const stepSeconds = granularity === 'fine' ? 1 : 10;
+  const selected = [];
+  let nextTime = -Infinity;
+  for (const frame of [...frames].sort((a, b) => a.time - b.time)) {
+    if (!frame.dataUrl || frame.time < nextTime) continue;
+    selected.push(frame);
+    nextTime = frame.time + stepSeconds;
+    if (selected.length >= maxFrames) break;
+  }
   const parts = [{ text: prompt + (selected.length
-    ? `\\n\\nК изображениям приложены ${selected.length} сохранённых кадров. Учитывай их визуальное содержимое и таймкоды.`
-    : '\\n\\nИзображения кадров не сохранены; не делай выводов о визуальных событиях, которых нет в отметках и заметках.') }];
+    ? \`\n\nК изображениям приложены \${selected.length} сохранённых кадров. Учитывай их визуальное содержимое и таймкоды.\`
+    : '\n\nИзображения кадров не сохранены; не делай выводов о визуальных событиях, которых нет в отметках и заметках.') }];
   for (const frame of selected) {
-    const match = /^data:image\\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(frame.dataUrl);
-    if (!match) continue;
+    if (!/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.test(frame.dataUrl)) continue;
     try {
       const img = new Image();
       img.src = frame.dataUrl;
@@ -1914,11 +1923,13 @@ async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames =
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const optimized = canvas.toDataURL('image/jpeg', 0.72);
-      const encoded = /^data:image\\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(optimized);
+      const encoded = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(optimized);
       if (!encoded) continue;
-      parts.push({ text: `Кадр на таймкоде ${fmt(frame.time)}:` });
+      parts.push({ text: \`Кадр на таймкоде \${fmt(frame.time)}:\` });
       parts.push({ inlineData: { mimeType: 'image/jpeg', data: encoded[1] } });
     } catch (err) {
       console.warn('Не удалось подготовить кадр для Gemini:', err);
@@ -1926,7 +1937,6 @@ async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames =
   }
   return parts;
 }
-
 function buildGeminiPrompt(events, notes, frames, videoMeta, mode, granularity) {
   const frameStep = granularity === 'fine' ? 1 : 10;
   const sampledFrames = frames.filter((f, i) => i % frameStep === 0).slice(0, 20);
@@ -1994,7 +2004,7 @@ async function aiAnalyze() {
         parsed = JSON.parse(jsonMatch ? jsonMatch[0] : text);
         if (Array.isArray(parsed)) {
           const existingTimes = new Set(state.events.map(e => Math.round(e.time)));
-          const newEvents = parsed.filter(e => e.time && e.type && !existingTimes.has(Math.round(e.time)));
+          const newEvents = parsed.filter(e => Number.isFinite(Number(e.time)) && Number(e.time) >= 0 && Number(e.time) <= (state.duration || Infinity) && hasKey(EVENT_TYPES, e.type) && !existingTimes.has(Math.round(Number(e.time)))).slice(0, Math.max(0, LIMITS.events - state.events.length));
           if (newEvents.length) {
             for (const e of newEvents) {
               if (hasKey(EVENT_TYPES, e.type)) {
@@ -2130,7 +2140,13 @@ async function coachAnalyze() {
     $('#coachReport').value = text;
     $('#coachStatus').textContent = 'Готово.';
     toast('Рекомендации Coach получены', 'ok');
-  } catch (e) {\n    if (e.name === 'AbortError') $('#coachStatus').textContent = 'Отменено.';\n    else {\n      $('#coachStatus').textContent = 'Ошибка: ' + e.message;\n      toast('Coach не смог проанализировать: ' + e.message, 'err');\n    }\n  } finally {\n    $('#coachAnalyze').disabled = false;\n    coachAbortController = null;\n  }\n}
+  } catch (e) {
+    if (e.name === 'AbortError') $('#coachStatus').textContent = 'Отменено.';
+    else {
+      $('#coachStatus').textContent = 'Ошибка: ' + e.message;
+      toast('Coach не смог проанализировать: ' + e.message, 'err');
+    }
+  } finally {\n    $('#coachAnalyze').disabled = false;\n    coachAbortController = null;\n  }\n}
 
 function renderCoachReport() {
   // Создаём placeholder если отчёта нет
