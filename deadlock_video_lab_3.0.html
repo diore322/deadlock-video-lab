@@ -2146,7 +2146,11 @@ async function coachAnalyze() {
       $('#coachStatus').textContent = 'Ошибка: ' + e.message;
       toast('Coach не смог проанализировать: ' + e.message, 'err');
     }
-  } finally {\n    $('#coachAnalyze').disabled = false;\n    coachAbortController = null;\n  }\n}
+  } finally {
+    $('#coachAnalyze').disabled = false;
+    coachAbortController = null;
+  }
+}
 
 function renderCoachReport() {
   // Создаём placeholder если отчёта нет
