@@ -1935,16 +1935,16 @@ async function aiFetch(endpoint, body, apiKey, signal = aiAbortController?.signa
 
 function selectAnalysisFrames(frames, granularity='fine', maxFrames=12) {
   const available=[...frames].filter(f=>f?.dataUrl).sort((a,b)=>a.time-b.time); if(!available.length)return [];
-  const interval=granularity==='coarse'?10:granularity==='fine'?1:0; const anchors=[]; let last=-Infinity;
-  for(const f of available){if(!anchors.length||interval===0||f.time>=last+interval){anchors.push(f);last=f.time;}}
-  const sampled=anchors.length>maxFrames?Array.from({length:maxFrames},(_,i)=>anchors[Math.round(i*(anchors.length-1)/(maxFrames-1))]):anchors;
+  const interval=granularity==='coarse'?10:granularity==='fine'?1:0; const candidates=[]; let last=-Infinity;
+  for(const f of available){if(!candidates.length||interval===0||f.time>=last+interval){candidates.push(f);last=f.time;}}
+  const anchorCount=Math.min(candidates.length,Math.max(1,Math.floor(maxFrames/3)));
+  const anchors=anchorCount===1?[candidates[Math.floor((candidates.length-1)/2)]]:Array.from({length:anchorCount},(_,i)=>candidates[Math.round(i*(candidates.length-1)/(anchorCount-1))]);
   const chosen=new Map();
-  for(const anchor of sampled){
-    const context=available.filter(x=>Math.abs(x.time-anchor.time)<=10).sort((a,b)=>Math.abs(a.time-anchor.time)-Math.abs(b.time-anchor.time));
-    for(const f of context){if(!chosen.has(f.id))chosen.set(f.id,f);if(chosen.size>=maxFrames)break;}
-    if(chosen.size>=maxFrames)break;
-  }
-  return [...chosen.values()].sort((a,b)=>a.time-b.time);
+  for(const anchor of anchors)chosen.set(anchor.id,anchor);
+  const queues=anchors.map(anchor=>available.filter(f=>f.id!==anchor.id&&Math.abs(f.time-anchor.time)<=10).sort((a,b)=>Math.abs(a.time-anchor.time)-Math.abs(b.time-anchor.time)));
+  while(chosen.size<maxFrames&&queues.some(q=>q.length))for(const q of queues){while(q.length&&chosen.has(q[0].id))q.shift();if(q.length&&chosen.size<maxFrames)chosen.set(q.shift().id,available.find(f=>f.id===q[0]?.id)||null);}
+  const valid=[...chosen.values()].filter(Boolean);
+  return valid.sort((a,b)=>a.time-b.time).slice(0,maxFrames);
 }
 function frameRefs(frames){const all=sortedFrames();return frames.map(f=>({ref:'F'+(all.findIndex(x=>x.id===f.id)+1),time:f.time,caption:f.caption||''}));}
 async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames = 12) {
