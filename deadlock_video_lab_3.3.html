@@ -1863,9 +1863,6 @@ function setupUI() {
     }
   };
 
-  // Восстановление параметров и результатов AI/Coach после загрузки проекта
-  $('#aiPrompt').value=state.analysis.aiPrompt||''; if(state.analysis.aiMode)$('#aiMode').value=state.analysis.aiMode; $('#aiStatus').textContent=state.analysis.aiResult||'';
-  $('#coachPrompt').value=state.analysis.coachPrompt||''; $('#coachMode').value=state.analysis.coachMode||'general'; $('#coachFocus').value=state.analysis.coachFocus||'all'; $('#coachUseFrames').checked=state.analysis.coachUseFrames!==false; $('#coachReport').value=state.analysis.coachReport||'';
   // Coach
   $('#coachAnalyze').onclick = coachAnalyze;
   $('#coachCopy').onclick = coachCopy;
