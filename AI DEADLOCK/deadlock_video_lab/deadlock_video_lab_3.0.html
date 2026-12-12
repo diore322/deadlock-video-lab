@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEADLOCK VIDEO LAB 3.0</title>
+<style>
+:root{--bg:#111318;--panel:#1a1d24;--panel2:#22262f;--border:#2c313c;--text:#e7e9ee;--muted:#8a92a3;--accent:#5b8cff;--ok:#4ade80;--err:#f87171}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:#fca5a5}
+button.small{padding:3px 8px;font-size:12px}
+input,select,textarea{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:6px 8px;width:100%;min-width:0}
+input[type=checkbox]{width:auto}
+textarea{resize:vertical;min-height:56px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.muted{color:var(--muted)}
+.mono,.tc,textarea.mono{font-family:ui-monospace,Consolas,"Courier New",monospace}
+.lbl{font-size:12px;color:var(--muted);display:block;margin:8px 0 3px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:end}
+.check{display:flex;gap:6px;align-items:center;margin:8px 0;font-size:13px}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:15px;letter-spacing:.1em;margin:0;font-weight:700}
+#saveStatus{font-size:12px;color:var(--muted)}
+/* Drag & drop video file */
+.drag-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted);pointer-events:none;text-align:center}
+#saveStatus.ok{color:var(--ok)}
+#saveStatus.err{color:var(--err)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:12px;padding:12px;height:calc(100vh - 56px);min-height:0}
+@media (max-width:960px){.layout{grid-template-columns:1fr;height:auto}}
+.col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px}
+.sidebar{min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.sidebar .tabpane{overflow:auto;min-height:0;flex:1}
+@media (max-width:960px){.sidebar{overflow:visible}.sidebar .tabpane{overflow:visible}}
+
+.video-wrap{background:#000;border-radius:8px;overflow:hidden;position:relative;aspect-ratio:16/9;width:100%;max-height:68vh}
+video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+.placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:16px;pointer-events:none}
+.vstatus{font-size:12px;margin-top:6px}
+.vstatus.ok{color:var(--ok)}
+.vstatus.err{color:var(--err)}
+.tc-row{display:flex;align-items:baseline;gap:8px;margin:8px 0 4px}
+.tc{font-size:20px;font-weight:600}
+.controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.controls select{width:auto}
+.controls input{flex:1;min-width:170px}
+
+.tl-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.tl-head select{width:auto}
+.timeline{position:relative;height:54px;background:var(--panel2);border-radius:8px;cursor:pointer;overflow:hidden;touch-action:none;user-select:none}
+.tl-progress{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(91,140,255,.2)}
+.tl-playhead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);pointer-events:none}
+.tl-marker{position:absolute;top:14px;bottom:14px;width:6px;margin-left:-3px;border-radius:3px;cursor:pointer;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.tl-marker:hover{top:8px;bottom:8px}
+.tl-frame{position:absolute;top:0;height:7px;width:2px;margin-left:-1px;background:#fff;opacity:.8;pointer-events:none}
+.tl-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{--c:#888;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--c);color:var(--c);background:transparent}
+.chip.active{background:var(--c);color:#0b0c10}
+
+.tabs{display:flex;gap:4px;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:10px;flex-wrap:wrap}
+.tab{flex:1;padding:6px 4px;font-size:13px;background:transparent;border-color:transparent;color:var(--muted)}
+.tab.active{background:var(--panel2);border-color:var(--border);color:var(--text)}
+.form{display:flex;flex-direction:column}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:4px 0 8px}
+.quick button{--c:#888;border-color:var(--c);color:var(--c);font-size:12px;padding:5px 4px;overflow:hidden;text-overflow:ellipsis}
+.quick button:hover:not(:disabled){background:var(--c);color:#0b0c10}
+.count{font-size:12px;color:var(--muted);margin:10px 0 6px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px}
+.item-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.item-title{font-weight:600;margin-top:4px;word-break:break-word}
+.item-text{color:#c3c8d3;font-size:13px;margin-top:3px;white-space:pre-wrap;word-break:break-word}
+.item-actions{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.badge{--c:#888;background:var(--c);color:#0b0c10;font-weight:700;font-size:11px;padding:2px 8px;border-radius:999px}
+.flag{font-size:11px;color:#fde68a;border:1px solid #92400e;border-radius:999px;padding:1px 7px}
+.tcbtn{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.cat{font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 7px}
+.empty{color:var(--muted);text-align:center;padding:18px 8px;border:1px dashed var(--border);border-radius:8px}
+
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{aspect-ratio:16/9;background:#000;display:flex;align-items:center;justify-content:center}
+.thumb img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.nothumb{font-size:12px;color:var(--muted);padding:8px;text-align:center}
+.card-body{padding:7px;display:flex;flex-direction:column;gap:5px}
+.ref{font-weight:700;font-size:12px;color:var(--accent)}
+.card textarea{min-height:44px;font-size:13px}
+
+.report-preview{min-height:260px;margin-top:10px;font-size:12px;white-space:pre;overflow:auto}
+
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:16px;width:min(520px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg-form h3{margin:0 0 6px;font-size:15px}
+.dlg-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.preview img{max-width:100%;max-height:70vh;display:block;margin:auto}
+dialog:has(.preview){width:min(1000px,96vw)}
+
+#toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:99;max-width:min(380px,92vw)}
+.toast{background:var(--panel2);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:8px;padding:8px 12px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.toast.ok{border-left-color:var(--ok)}
+.toast.err{border-left-color:var(--err)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DEADLOCK VIDEO LAB 3.0</h1>
+  <div class="row">
+    <span id="saveStatus">Инициализация…</span>
+    <button id="btnSaveJson" title="Скачать весь проект в JSON">Сохранить JSON</button>
+    <button id="btnLoadJson" title="Загрузить ранее сохранённый JSON">Открыть JSON</button>
+    <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- ===== Левая колонка: плеер и таймлайн ===== -->
+  <section class="col">
+    <div class="panel">
+      <div class="row">
+        <input type="file" id="videoFile" accept="video/mp4,video/webm,.mp4,.webm" hidden>
+        <button class="primary" id="btnOpenVideo">Открыть видео (MP4 / WebM)</button>
+        <span id="videoName" class="muted">Видео не загружено</span>
+      </div>
+      <div id="videoStatus" class="vstatus muted">Видео не загружено</div>
+
+      <div class="video-wrap" style="margin-top:8px">
+        <video id="video" preload="metadata" playsinline></video>
+        <div class="drag-hint" id="dragHint">Перетащите видеофайл сюда (MP4 / WebM)</div>
+        <div class="placeholder" id="placeholder">Выберите файл записи матча.<br>Видео не покидает ваш компьютер.</div>
+      </div>
+
+      <div class="tc-row">
+        <span class="tc" id="tcCurrent">00:00:00.000</span>
+        <span class="tc muted" id="tcDuration">/ 00:00:00.000</span>
+      </div>
+
+      <div class="controls">
+        <button id="btnBack5" title="-5 с (←)">⏪ 5 с</button>
+        <button id="btnPrevFrame" title="Кадр назад (,)">◀ кадр</button>
+        <button id="btnPlay" class="primary" title="Пробел">▶ Играть</button>
+        <button id="btnNextFrame" title="Кадр вперёд (.)">кадр ▶</button>
+        <button id="btnFwd5" title="+5 с (→)">5 с ⏩</button>
+        <select id="speed" title="Скорость воспроизведения">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="0.75">0.75×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+        <select id="fps" title="FPS записи для шага по кадрам">
+          <option value="24">24 fps</option>
+          <option value="30">30 fps</option>
+          <option value="60" selected>60 fps</option>
+          <option value="120">120 fps</option>
+        </select>
+      </div>
+
+      <div class="controls">
+        <input id="gotoInput" placeholder="Перейти к таймкоду: 12:34 или 1:02:03.500">
+        <button id="btnGoto">Перейти</button>
+      </div>
+      <div class="controls">
+        <button id="btnShot" title="Сохранить текущий кадр в PNG-файл">📷 Скриншот (PNG)</button>
+        <button id="btnCapture" class="primary" title="Клавиша F">＋ Кадр в галерею</button>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:8px">
+        Горячие клавиши: Пробел — пауза/воспроизведение · ←/→ — ±5 с (Shift — ±1 с) · , / . — кадр назад/вперёд · F — кадр в галерею · E — быстрая отметка выбранного типа
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="tl-head">
+        <b>Таймлайн матча</b>
+        <label class="row muted" style="font-size:12px">Фильтр:
+          <select id="filterType"></select>
+        </label>
+      </div>
+      <div class="timeline" id="timeline">
+        <div class="tl-progress" id="tlProgress"></div>
+        <div id="tlMarkers"></div>
+        <div class="tl-playhead" id="tlPlayhead" style="left:0"></div>
+      </div>
+      <div class="tl-scale"><span id="tlStart">00:00:00.000</span><span id="tlEnd">—</span></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <!-- ===== Правая колонка: вкладки ===== -->
+  <aside class="col sidebar">
+    <nav class="tabs">
+      <button class="tab active" data-tab="events">Отметки</button>
+      <button class="tab" data-tab="frames">Кадры</button>
+      <button class="tab" data-tab="notes">Заметки</button>
+      <button class="tab" data-tab="report">Отчёт</button>
+      <button class="tab" data-tab="ai-analysis">AI-анализ</button>
+      <button class="tab" data-tab="coach">Coach</button>
+      <button class="tab" data-tab="project">Проект</button>
+    </nav>
+
+    <!-- Отметки -->
+    <div class="panel tabpane" id="tab-events">
+      <div class="muted" style="font-size:12px">Текущий таймкод: <span class="tc" id="evTimeLabel">00:00:00.000</span></div>
+      <div class="quick" id="quickTypes"></div>
+      <div class="form">
+        <label class="lbl">Тип (для клавиши E и кнопки ниже)</label>
+        <select id="evType"></select>
+        <label class="lbl">Название</label>
+        <input id="evTitle" placeholder="Например: драка у средней линии">
+        <label class="lbl">Комментарий</label>
+        <textarea id="evComment" placeholder="Что произошло, что можно было сделать"></textarea>
+        <label class="check"><input type="checkbox" id="evReview"> Требует дополнительного анализа</label>
+        <button class="primary" id="btnAddEvent">＋ Добавить отметку (E)</button>
+      </div>
+      <div class="count" id="eventCount"></div>
+      <div class="list" id="eventList"></div>
+    </div>
+
+    <!-- Кадры -->
+    <div class="panel tabpane" id="tab-frames" hidden>
+      <div class="row" style="justify-content:space-between">
+        <span class="muted" id="frameCount"></span>
+        <button id="btnZip">Скачать все кадры (ZIP)</button>
+      </div>
+      <div class="gallery" id="gallery" style="margin-top:10px"></div>
+    </div>
+
+    <!-- Заметки -->
+    <div class="panel tabpane" id="tab-notes" hidden>
+      <div class="form">
+        <div class="row2">
+          <div><label class="lbl">Категория</label><select id="noteCat"></select></div>
+          <div class="muted" style="font-size:12px;padding-bottom:8px">Таймкод: <span class="tc" id="noteTimeLabel">00:00:00.000</span></div>
+        </div>
+        <label class="lbl">Текст заметки</label>
+        <textarea id="noteText" placeholder="Заметка к текущему моменту"></textarea>
+        <button class="primary" id="btnAddNote" style="margin-top:6px">＋ Заметка с текущим таймкодом</button>
+      </div>
+      <div class="row2" style="margin-top:12px">
+        <input id="noteSearch" placeholder="Поиск по заметкам">
+        <select id="noteFilterCat"></select>
+      </div>
+      <div class="count" id="noteCount"></div>
+      <div class="list" id="noteList"></div>
+    </div>
+
+    <!-- Отчёт -->
+    <div class="panel tabpane" id="tab-report" hidden>
+      <div class="form">
+        <label class="lbl">Матч / название</label>
+        <input id="mName" placeholder="Например: ранкед, 14 декабря">
+        <label class="lbl">Герой игрока</label>
+        <input id="mHero">
+        <label class="lbl">Результат</label>
+        <select id="mResult"></select>
+        <label class="lbl">Краткое описание записи</label>
+        <textarea id="mDesc" placeholder="Общий контекст: ранг, на чём играли, что хотите проверить"></textarea>
+        <label class="lbl">Итоговый комментарий</label>
+        <textarea id="mFinal" placeholder="Ваши выводы и вопросы к тренеру"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="btnCopyReport">Copy Report</button>
+          <button id="btnDlTxt">Download TXT</button>
+          <button id="btnDlJson">Download JSON</button>
+        </div>
+      </div>
+      <label class="lbl">Предпросмотр отчёта</label>
+      <textarea id="reportPreview" class="mono report-preview" readonly></textarea>
+    </div>
+
+    <!-- AI-анализ (слой A: Gemini) -->
+    <div class="panel tabpane" id="tab-ai-analysis" hidden>
+      <div class="form">
+        <div class="row2">
+          <div><label class="lbl">Режим анализа</label><select id="aiMode"></select></div>
+          <div><label class="lbl">Масштаб выборки</label><select id="aiGranularity"></select></div>
+        </div>
+        <div class="row2" style="margin-top:8px">
+          <div><label class="lbl">API ключ Gemini</label><input id="aiKey" type="password" placeholder="AI Studio ключ"></div>
+          <div><button class="primary" id="aiTestKey" style="width:auto;min-width:120px">Проверить ключ</button></div>
+        </div>
+        <label class="lbl">Произвольный запрос к Gemini</label>
+        <textarea id="aiPrompt" placeholder="Например: «Найди все ситуации, где игрок покидает линию раньше времени»"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="aiAnalyze">Анализировать видео</button>
+          <button id="aiCancel">Отмена</button>
+        </div>
+        <div id="aiStatus" class="muted" style="margin-top:8px"></div>
+      </div>
+      <div class="count" id="aiCount"></div>
+      <div class="list" id="aiList"></div>
+    </div>
+
+    <!-- DEADLOCK COACH (слой B) -->
+    <div class="panel tabpane" id="tab-coach" hidden>
+      <div class="form">
+        <div class="row2">
+          <div><label class="lbl">Режим тренера</label><select id="coachMode"></select></div>
+          <div><label class="lbl">Фокус</label><select id="coachFocus"></select></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="coachAnalyze">Получить рекомендации Coach</button>
+        </div>
+        <div id="coachStatus" class="muted" style="margin-top:8px"></div>
+      </div>
+      <label class="lbl">Отчёт тренера</label>
+      <textarea id="coachReport" class="mono report-preview" readonly></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="coachCopy">Копировать</button>
+        <button id="coachDl">Download TXT</button>
+      </div>
+    </div>
+
+    <!-- Проект -->
+    <div class="panel tabpane" id="tab-project" hidden>
+      <div class="form">
+        <p class="muted" style="margin-top:0">
+          Отметки, заметки и данные матча хранятся в localStorage. Изображения кадров и исходное видео — в IndexedDB:
+          видео хранится одной записью на проект (ключ — projectId), повторный выбор файла заменяет её.
+          Если хранилище браузера заполнено или очищено, статус сохранения покажет это.
+          Для переноса на другой компьютер используйте «Сохранить JSON» (в JSON входят изображения кадров, но не видео).
+        </p>
+        <div id="storageInfo" class="muted"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="danger" id="btnClear">Очистить проект</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="dialog"></dialog>
+<div id="toasts"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= Константы ================= */
+const SCHEMA = 'deadlock-video-lab-2';
+const SCHEMA_VERSION = 1;
+const STORAGE_KEY = 'deadlock_video_lab_2.project';
+const DB_NAME = 'deadlock_video_lab_2';
+const DB_VERSION = 2;
+const LIMITS = {
+  events: 20000,
+  notes: 20000,
+  frames: 2000,
+  frameChars: 400 * 1000 * 1000,     // суммарный объём dataUrl кадров в памяти (≈300 МБ байт)
+  dataUrlChars: 16 * 1024 * 1024,    // максимум длины одного data:URL (≈12 МБ)
+  maxSide: 8192,                     // максимум стороны изображения, px
+  maxPixels: 25 * 1000 * 1000,       // максимум пикселей (≈100 МБ декодированного RGBA)
+  jsonBytes: 500 * 1048576,          // максимум размера JSON при импорте
+};
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+const EVENT_TYPES = {
+  FIGHT:      { label: 'Драка',            color: '#f97316' },
+  DEATH:      { label: 'Смерть',           color: '#ef4444' },
+  CHASE:      { label: 'Погоня',           color: '#eab308' },
+  RETREAT:    { label: 'Отступление',      color: '#94a3b8' },
+  FARM:       { label: 'Фарм',             color: '#84cc16' },
+  POSITIONING:{ label: 'Позиционирование', color: '#06b6d4' },
+  MISTAKE:    { label: 'Ошибка',           color: '#d946ef' },
+  GOOD_PLAY:  { label: 'Хорошее решение',  color: '#22c55e' },
+  OTHER:      { label: 'Другое',           color: '#64748b' },
+};
+const TYPE_KEYS = Object.keys(EVENT_TYPES);
+const NOTE_CATEGORIES = ['Общее','Позиционирование','Драка','Фарм','Экономика','Командная игра','Ошибка','Вопрос'];
+const RESULTS = ['', 'Победа', 'Поражение', 'Не указано'];
+
+/* ================= Состояние =================
+   videoName / duration — данные видео, на которое ссылается текущий проект.
+   Импорт JSON их не меняет; они обновляются только при явной загрузке видео или его восстановлении. */
+const state = {
+  projectId: null,
+  videoName: '',
+  duration: 0,
+  meta: { matchName: '', hero: '', result: '', description: '', finalComment: '' },
+  events: [],
+  notes: [],
+  frames: [],          // {id,time,caption,comment,createdAt,dataUrl,persisted}
+  filterType: 'ALL',
+  noteCat: 'ALL',
+  noteSearch: '',
+};
+
+const video = document.getElementById('video');
+let objectUrl = null;
+let videoSource = null;     // 'file' | 'storage'
+let expectedDuration = 0;
+let idb = null;
+let saveTimer = null;
+
+/* ================= Утилиты ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const pct = (t, d) => d > 0 ? clamp(t / d * 100, 0, 100) : 0;
+const nowIso = () => new Date().toISOString();
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
+const typeLabel = k => `${k.replace('_', ' ')} · ${EVENT_TYPES[k].label}`;
+const hasDuration = () => isFinite(video.duration) && video.duration > 0;
+const v = (s, def = '—') => (s && String(s).trim()) ? String(s).trim() : def;
+const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const hasKey = (obj, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(obj, k);
+const mb = bytes => (bytes / 1048576).toFixed(1) + ' МБ';
+const errText = e => (e && (e.message || e.name)) || 'неизвестная ошибка';
+
+/** Безопасное создание DOM: текст только через textContent, атрибуты через setAttribute */
+function h(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  if (props) {
+    for (const [k, val] of Object.entries(props)) {
+      if (val === undefined || val === null || val === false) continue;
+      if (k === 'text') node.textContent = String(val);
+      else if (k === 'class') node.className = String(val);
+      else if (k === 'value') node.value = String(val);
+      else if (k === 'css') { for (const [p, pv] of Object.entries(val)) node.style.setProperty(p, String(pv)); }
+      else if (k === 'checked' || k === 'disabled') node[k] = val === true;
+      else if (k === 'hidden') node.hidden = val === true;
+      else node.setAttribute(k, val === true ? '' : String(val));
+    }
+  }
+  for (const c of kids.flat()) {
+    if (c === undefined || c === null || c === false) continue;
+    node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+function fmt(sec) {
+  let ms = Math.round((isFinite(sec) && sec > 0 ? sec : 0) * 1000);
+  const hh = Math.floor(ms / 3600000); ms %= 3600000;
+  const m = Math.floor(ms / 60000);    ms %= 60000;
+  const s = Math.floor(ms / 1000);     ms %= 1000;
+  const p = n => String(n).padStart(2, '0');
+  return `${p(hh)}:${p(m)}:${p(s)}.${String(ms).padStart(3, '0')}`;
+}
+
+/** Принимает 90, 1:30, 01:02:03.500, 1:30,5 → секунды или null */
+function parseTime(str) {
+  const s = String(str ?? '').trim().replace(',', '.');
+  if (!s) return null;
+  const parts = s.split(':');
+  if (parts.length > 3) return null;
+  let total = 0;
+  for (const p of parts) {
+    if (!/^\d+(\.\d+)?$/.test(p)) return null;
+    total = total * 60 + parseFloat(p);
+  }
+  return total;
+}
+
+function toast(msg, kind = 'info') {
+  $('#toasts').append(h('div', { class: 'toast ' + kind, text: msg }));
+  setTimeout(() => { const n = $('#toasts').firstChild; if (n) n.remove(); }, 4500);
+}
+
+function setStatus(text, kind = '') {
+  const el = $('#saveStatus');
+  el.textContent = text;
+  el.className = kind;
+}
+
+function setVideoStatus(text, kind = 'muted') {
+  const el = $('#videoStatus');
+  el.textContent = text;
+  el.className = 'vstatus ' + kind;
+}
+
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+function dataUrlToBytes(url) {
+  const bin = atob(url.split(',')[1]);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function baseName() {
+  return (state.videoName || 'deadlock').replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}_ -]/gu, '_');
+}
+
+function sortedEvents() { return [...state.events].sort((a, b) => a.time - b.time); }
+function sortedNotes()  { return [...state.notes].sort((a, b) => a.time - b.time); }
+function sortedFrames() { return [...state.frames].sort((a, b) => a.time - b.time); }
+
+function requireVideo() {
+  if (!objectUrl) { toast('Сначала откройте видеофайл записи', 'err'); return false; }
+  return true;
+}
+
+/** Лимит количества записей: при достижении добавление запрещается */
+function canAdd(count, max, what) {
+  if (count >= max) {
+    toast(`Достигнут лимит: ${max} ${what}. Удалите лишние записи или экспортируйте проект.`, 'err');
+    return false;
+  }
+  return true;
+}
+
+function framesCharsTotal() {
+  let n = 0;
+  for (const f of state.frames) if (f.dataUrl) n += f.dataUrl.length;
+  return n;
+}
+
+/* ================= Проверка изображений ================= */
+const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
+
+/** Читает размеры PNG из заголовка IHDR (первые 33 байта), без декодирования всего изображения */
+function pngHeaderSize(url) {
+  try {
+    const b64 = url.slice(url.indexOf(',') + 1, url.indexOf(',') + 1 + 44);
+    const head = atob(b64);
+    if (head.length < 24) return null;
+    for (let i = 0; i < 8; i++) if (head.charCodeAt(i) !== PNG_SIG[i]) return null;
+    if (head.slice(12, 16) !== 'IHDR') return null;
+    const u32 = o => ((head.charCodeAt(o) << 24) | (head.charCodeAt(o + 1) << 16) | (head.charCodeAt(o + 2) << 8) | head.charCodeAt(o + 3)) >>> 0;
+    return { width: u32(16), height: u32(20) };
+  } catch { return null; }
+}
+
+function checkDimensions(w, hgt) {
+  if (!w || !hgt) return 'нулевой размер изображения';
+  if (w > LIMITS.maxSide || hgt > LIMITS.maxSide) return `сторона больше ${LIMITS.maxSide} px (${w}×${hgt})`;
+  if (w * hgt > LIMITS.maxPixels) return `слишком много пикселей (${w}×${hgt})`;
+  return null;
+}
+
+/**
+ * Проверяет data:URL изображения: формат, длину, размеры.
+ * PNG проверяется по заголовку ДО декодирования, JPEG/WebP — после загрузки в Image.
+ * Возвращает {ok:true,width,height} или {ok:false,reason}.
+ */
+function verifyImageDataUrl(url) {
+  return new Promise(resolve => {
+    if (typeof url !== 'string' || url.length > LIMITS.dataUrlChars || !IMG_RE.test(url)) {
+      return resolve({ ok: false, reason: 'неподдерживаемый формат или повреждённые данные изображения' });
+    }
+    if (url.startsWith('data:image/png')) {
+      const hdr = pngHeaderSize(url);
+      if (!hdr) return resolve({ ok: false, reason: 'повреждённый PNG-заголовок' });
+      const err = checkDimensions(hdr.width, hdr.height);
+      if (err) return resolve({ ok: false, reason: err });
+    }
+    const img = new Image();
+    let settled = false;
+    const finish = res => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = img.onerror = null;
+      img.src = '';            // освобождаем декодированные данные
+      resolve(res);
+    };
+    const timer = setTimeout(() => finish({ ok: false, reason: 'изображение не декодируется' }), 8000);
+    img.onload = () => {
+      const err = checkDimensions(img.naturalWidth, img.naturalHeight);
+      if (err) finish({ ok: false, reason: err });
+      else finish({ ok: true, width: img.naturalWidth, height: img.naturalHeight });
+    };
+    img.onerror = () => finish({ ok: false, reason: 'изображение не декодируется' });
+    img.src = url;
+  });
+}
+
+/* ================= Проверка и очистка данных из JSON ================= */
+const str = (x, max) => (typeof x === 'string' ? x : typeof x === 'number' ? String(x) : '').slice(0, max);
+const cleanTime = x => { const n = Number(x); return Number.isFinite(n) && n >= 0 && n <= 172800 ? n : 0; };
+const cleanDate = x => (typeof x === 'string' && !isNaN(Date.parse(x))) ? x.slice(0, 40) : nowIso();
+
+/** Безопасные уникальные id: невалидные или повторные заменяются новыми */
+function idFactory() {
+  const seen = new Set();
+  return raw => {
+    let id = (typeof raw === 'string' && ID_RE.test(raw) && !seen.has(raw)) ? raw : null;
+    while (!id || seen.has(id)) id = uid();
+    seen.add(id);
+    return id;
+  };
+}
+
+/** Полная проверка структуры проекта. Бросает Error с понятной причиной. */
+async function sanitizeProject(d) {
+  if (!isObj(d) || d.schema !== SCHEMA) throw new Error('это не файл проекта Deadlock Video Lab 2.0');
+  if (!Number.isInteger(d.version) || d.version < 1 || d.version > SCHEMA_VERSION) throw new Error('неподдерживаемая версия проекта');
+
+  const list = (x, max, name) => {
+    if (x === undefined || x === null) return [];
+    if (!Array.isArray(x)) throw new Error(`поле «${name}» должно быть списком`);
+    if (x.length > max) throw new Error(`слишком много записей в «${name}» (максимум ${max})`);
+    return x.filter(isObj);
+  };
+  const evRaw = list(d.events, LIMITS.events, 'events');
+  const ntRaw = list(d.notes, LIMITS.notes, 'notes');
+  const frRaw = list(d.frames, LIMITS.frames, 'frames');
+
+  const m = isObj(d.meta) ? d.meta : {};
+  const meta = {
+    matchName: str(m.matchName, 200),
+    hero: str(m.hero, 100),
+    result: RESULTS.includes(m.result) ? m.result : '',
+    description: str(m.description, 5000),
+    finalComment: str(m.finalComment, 5000),
+  };
+
+  const idE = idFactory(), idN = idFactory(), idF = idFactory();
+
+  const events = evRaw.map(e => ({
+    id: idE(e.id),
+    type: (typeof e.type === 'string' && hasKey(EVENT_TYPES, e.type)) ? e.type : 'OTHER',
+    time: cleanTime(e.time),
+    title: str(e.title, 200),
+    comment: str(e.comment, 5000),
+    review: e.review === true,
+    createdAt: cleanDate(e.createdAt),
+    updatedAt: cleanDate(e.updatedAt ?? e.createdAt),
+  }));
+
+  const notes = ntRaw.map(n => ({
+    id: idN(n.id),
+    time: cleanTime(n.time),
+    category: NOTE_CATEGORIES.includes(n.category) ? n.category : 'Общее',
+    text: str(n.text, 5000),
+    createdAt: cleanDate(n.createdAt),
+    updatedAt: cleanDate(n.updatedAt ?? n.createdAt),
+  }));
+
+  let rejectedFrames = 0;
+  const reasons = [];
+  let budget = 0;
+  const frames = [];
+  for (const f of frRaw) {
+    let dataUrl = null;
+    if (f.dataUrl !== undefined && f.dataUrl !== null) {
+      if (typeof f.dataUrl === 'string' && budget + f.dataUrl.length > LIMITS.frameChars) {
+        rejectedFrames++; reasons.push('превышен общий объём кадров');
+      } else {
+        const r = await verifyImageDataUrl(f.dataUrl);
+        if (r.ok) { dataUrl = f.dataUrl; budget += f.dataUrl.length; }
+        else { rejectedFrames++; reasons.push(r.reason); }
+      }
+    }
+    frames.push({
+      id: idF(f.id),
+      time: cleanTime(f.time),
+      caption: str(f.caption, 300),
+      comment: str(f.comment, 5000),
+      createdAt: cleanDate(f.createdAt),
+      dataUrl,
+      persisted: false,
+    });
+  }
+
+  return {
+    videoName: str(d.videoName, 300),
+    duration: cleanTime(d.duration),
+    meta, events, notes, frames,
+    rejectedFrames,
+    rejectReason: reasons[0] || '',
+  };
+}
+
+/** Переносит данные проекта в состояние. Видео (videoName, duration) не трогает. */
+function applyProjectData(c) {
+  state.meta = c.meta;
+  state.events = c.events;
+  state.notes = c.notes;
+  state.frames = c.frames;
+}
+
+/* ================= IndexedDB ================= */
+function openDb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('IndexedDB недоступна в этом браузере'));
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('frames')) db.createObjectStore('frames', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('videos')) db.createObjectStore('videos', { keyPath: 'projectId' });
+    };
+    req.onblocked = () => toast('База данных открыта в другой вкладке. Закройте её и обновите страницу.', 'err');
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        idb = null;
+        setVideoStatus('База данных обновлена в другой вкладке. Обновите страницу.', 'err');
+      };
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error || new Error('не удалось открыть IndexedDB'));
+  });
+}
+
+/** Одна транзакция по одному хранилищу. Промис отклоняется при ошибке запроса или транзакции. */
+function dbTx(storeName, mode, fn) {
+  return new Promise((resolve, reject) => {
+    if (!idb) return reject(new Error('хранилище недоступно'));
+    let tx;
+    try { tx = idb.transaction(storeName, mode); }
+    catch (e) { return reject(e); }
+    let req;
+    try { req = fn(tx.objectStore(storeName)); }
+    catch (e) { try { tx.abort(); } catch {} return reject(e); }
+    tx.oncomplete = () => resolve(req ? req.result : undefined);
+    tx.onerror = () => reject(tx.error || new Error('ошибка транзакции'));
+    tx.onabort = () => reject(tx.error || new Error('транзакция прервана'));
+  });
+}
+
+/** Сохраняет изображение кадра. Возвращает {ok:true} или {ok:false,error}. Не показывает сообщений сам. */
+async function saveFrameImage(id, dataUrl) {
+  try {
+    await dbTx('frames', 'readwrite', s => s.put({ id, dataUrl }));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: errText(e) };
+  }
+}
+
+async function deleteFrameImage(id) {
+  try { await dbTx('frames', 'readwrite', s => s.delete(id)); return true; }
+  catch (e) { toast('Изображение кадра не удалено из хранилища: ' + errText(e), 'err'); return false; }
+}
+
+/**
+ * Полная замена изображений кадров одной транзакцией (всё или ничего).
+ * Выставляет f.persisted для каждого кадра по фактическому результату.
+ */
+async function replaceFrameImages() {
+  const withImages = state.frames.filter(f => f.dataUrl);
+  state.frames.forEach(f => { f.persisted = false; });
+  if (!idb) return { ok: false, error: 'хранилище недоступно' };
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = idb.transaction('frames', 'readwrite');
+      const store = tx.objectStore('frames');
+      store.clear();
+      for (const f of withImages) store.put({ id: f.id, dataUrl: f.dataUrl });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('ошибка записи'));
+      tx.onabort = () => reject(tx.error || new Error('транзакция прервана'));
+    });
+    withImages.forEach(f => { f.persisted = true; });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: errText(e) };
+  }
+}
+
+/**
+ * Запись видео: одна запись на проект, ключ — projectId.
+ * put заменяет существующую запись, дубликатов не возникает.
+ * После записи читаем запись обратно и сверяем размер.
+ */
+async function saveVideo(file) {
+  const record = {
+    projectId: state.projectId,
+    name: file.name,
+    size: file.size,
+    type: file.type,
+    savedAt: nowIso(),
+    blob: file,
+  };
+  await dbTx('videos', 'readwrite', s => s.put(record));
+  const check = await dbTx('videos', 'readonly', s => s.get(state.projectId));
+  if (!check || !(check.blob instanceof Blob) || check.blob.size !== file.size) {
+    throw new Error('проверка записи после сохранения не прошла');
+  }
+}
+
+async function getVideoRecord() {
+  return dbTx('videos', 'readonly', s => s.get(state.projectId));
+}
+
+/* ================= Сохранение проекта (localStorage) ================= */
+function buildAutosave() {
+  return {
+    schema: SCHEMA,
+    version: SCHEMA_VERSION,
+    projectId: state.projectId,
+    savedAt: nowIso(),
+    videoName: state.videoName,
+    duration: state.duration,
+    meta: state.meta,
+    events: state.events,
+    notes: state.notes,
+    frames: state.frames.map(({ id, time, caption, comment, createdAt }) => ({ id, time, caption, comment, createdAt })),
+  };
+}
+
+function persist() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(buildAutosave()));
+    setStatus('Сохранено в ' + new Date().toLocaleTimeString('ru-RU'), 'ok');
+  } catch (e) {
+    setStatus('Ошибка сохранения проекта: ' + errText(e), 'err');
+  }
+}
+
+/** Вызывается при любом изменении данных. Видео сюда не входит. */
+function scheduleSave() {
+  setStatus('Сохранение…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persist, 300);
+  renderReportPreview();
+  updateStorageInfo();
+}
+
+async function loadStored() {
+  let raw;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch { return false; }
+  if (!raw) return false;
+  let d;
+  try { d = JSON.parse(raw); }
+  catch { toast('Сохранённый проект повреждён и не загружен', 'err'); return false; }
+  if (!isObj(d) || d.schema !== SCHEMA) return false;
+  let c;
+  try { c = await sanitizeProject(d); }
+  catch (e) { toast('Сохранённый проект не прочитан: ' + errText(e), 'err'); return false; }
+  applyProjectData(c);
+  state.videoName = c.videoName;
+  state.duration = c.duration;
+  if (typeof d.projectId === 'string' && ID_RE.test(d.projectId)) state.projectId = d.projectId;
+  return true;
+}
+
+function exportProject() {
+  const data = {
+    ...buildAutosave(),
+    exportedAt: nowIso(),
+    events: state.events.map(e => ({ ...e, timecode: fmt(e.time) })),
+    notes: state.notes.map(n => ({ ...n, timecode: fmt(n.time) })),
+    frames: sortedFrames().map((f, i) => ({ ref: 'F' + (i + 1), ...f, persisted: undefined, timecode: fmt(f.time) })),
+  };
+  download(`deadlock_project_${stamp()}.json`, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  toast('Проект сохранён в JSON', 'ok');
+}
+
+/**
+ * Импорт JSON. Текущее видео и его videoName/duration не меняются.
+ * Если JSON описывает другое видео или другую длительность — выводится предупреждение.
+ * Данные применяются только после успешной проверки всего файла.
+ */
+async function importJsonFile(file) {
+  if (file.size > LIMITS.jsonBytes) { toast('Файл слишком большой (лимит 500 МБ)', 'err'); return; }
+  let clean;
+  try {
+    let parsed;
+    try { parsed = JSON.parse(await file.text()); }
+    catch { throw new Error('файл не является корректным JSON'); }
+    clean = await sanitizeProject(parsed);
+  } catch (e) {
+    toast('Импорт отменён: ' + errText(e), 'err');
+    return;
+  }
+
+  const warnings = [];
+  if (objectUrl && clean.videoName && clean.videoName !== state.videoName) {
+    warnings.push(`JSON создан для видео «${clean.videoName}», открыто «${state.videoName}». Видео не изменено.`);
+  }
+  if (objectUrl && clean.duration && state.duration && Math.abs(clean.duration - state.duration) > 1) {
+    warnings.push('длительность в JSON не совпадает с открытым видео');
+  }
+
+  if (hasData() && !confirm('Заменить текущие отметки, заметки и кадры данными из файла? Открытое видео не изменится.')) return;
+
+  applyProjectData(clean);
+  const res = await replaceFrameImages();
+  renderAll();
+  renderMeta();
+  scheduleSave();
+
+  const msg = `Проект загружен: отметок ${clean.events.length}, заметок ${clean.notes.length}, кадров ${clean.frames.length}`;
+  if (clean.rejectedFrames) {
+    toast(`${msg}. Отброшено изображений: ${clean.rejectedFrames} (${clean.rejectReason})`, 'err');
+  }
+  if (!res.ok && clean.frames.some(f => f.dataUrl)) {
+    toast('Изображения кадров не сохранены в IndexedDB (' + res.error + '). Они доступны только до перезагрузки.', 'err');
+  }
+  warnings.forEach(w => toast(w, 'err'));
+  if (!clean.rejectedFrames && res.ok && !warnings.length) toast(msg, 'ok');
+}
+
+function hasData() {
+  return state.events.length || state.notes.length || state.frames.length || Object.values(state.meta).some(Boolean);
+}
+
+async function clearProject() {
+  if (!confirm('Удалить все отметки, заметки, кадры, данные отчёта и сохранённое видео? Это действие нельзя отменить.')) return;
+  const oldId = state.projectId;
+  state.events = []; state.notes = []; state.frames = [];
+  state.meta = { matchName: '', hero: '', result: '', description: '', finalComment: '' };
+  state.videoName = '';
+  state.duration = 0;
+  localStorage.removeItem(STORAGE_KEY);
+  try {
+    if (idb) await dbTx('videos', 'readwrite', s => s.delete(oldId));
+  } catch (e) { toast('Видео из хранилища не удалено: ' + errText(e), 'err'); }
+  await replaceFrameImages();
+  detachVideo();
+  state.projectId = uid();
+  renderAll();
+  renderMeta();
+  setStatus('Проект очищен', 'ok');
+  toast('Проект очищен', 'ok');
+}
+
+/* ================= Диалоги ================= */
+function openForm(title, fields, initial) {
+  return new Promise(resolve => {
+    const dlg = $('#dialog');
+    dlg.replaceChildren();
+    const inputs = {};
+    const rows = fields.map(f => {
+      let el;
+      if (f.type === 'select') {
+        el = h('select', { name: f.name }, ...f.options.map(([val, text]) => h('option', { value: val, text })));
+        el.value = initial[f.name] ?? f.options[0][0];
+      } else if (f.type === 'textarea') {
+        el = h('textarea', { name: f.name, value: initial[f.name] ?? '' });
+      } else if (f.type === 'checkbox') {
+        el = h('input', { type: 'checkbox', name: f.name, checked: !!initial[f.name] });
+        inputs[f.name] = el;
+        return h('div', { class: 'check' }, el, h('span', { text: f.label }));
+      } else {
+        el = h('input', { type: 'text', name: f.name, value: initial[f.name] ?? '' });
+      }
+      inputs[f.name] = el;
+      return h('div', null, h('label', { class: 'lbl', text: f.label }), el);
+    });
+
+    let done = false;
+    const form = h('form', { class: 'dlg-form', method: 'dialog' },
+      h('h3', { text: title }),
+      ...rows,
+      h('div', { class: 'dlg-btns' },
+        h('button', { type: 'button', 'data-cancel': '', text: 'Отмена' }),
+        h('button', { type: 'submit', class: 'primary', text: 'Сохранить' })));
+    dlg.append(form);
+
+    const collect = () => {
+      const out = {};
+      fields.forEach(f => { const el = inputs[f.name]; out[f.name] = f.type === 'checkbox' ? el.checked : el.value; });
+      return out;
+    };
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const values = collect();
+      for (const f of fields) {
+        const err = f.validate ? f.validate(values[f.name]) : null;
+        if (err) { toast(err, 'err'); return; }
+      }
+      done = true;
+      dlg.close();
+      resolve(values);
+    });
+    form.querySelector('[data-cancel]').onclick = () => dlg.close();
+    dlg.addEventListener('close', () => { if (!done) resolve(null); }, { once: true });
+    dlg.showModal();
+  });
+}
+
+function previewImage(src) {
+  const dlg = $('#dialog');
+  dlg.replaceChildren(
+    h('div', { class: 'preview' },
+      h('img', { src, alt: 'кадр' }),
+      h('div', { class: 'dlg-btns' }, h('button', { type: 'button', 'data-close': '', text: 'Закрыть' }))));
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  dlg.showModal();
+}
+
+const TIME_VALIDATE = x => parseTime(x) === null ? 'Неверный таймкод. Пример: 12:34.500 или 1:02:03' : null;
+const TYPE_OPTIONS = TYPE_KEYS.map(k => [k, typeLabel(k)]);
+
+/* ================= Отметки (events) ================= */
+function addEvent(typeOverride) {
+  if (!requireVideo()) return;
+  const type = typeOverride || $('#evType').value;
+  if (!hasKey(EVENT_TYPES, type)) return;
+  if (!canAdd(state.events.length, LIMITS.events, 'отметок')) return;
+  const ev = {
+    id: uid(),
+    type,
+    time: video.currentTime,
+    title: $('#evTitle').value.trim().slice(0, 200),
+    comment: $('#evComment').value.trim().slice(0, 5000),
+    review: $('#evReview').checked,
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+  };
+  state.events.push(ev);
+  $('#evTitle').value = '';
+  $('#evComment').value = '';
+  $('#evReview').checked = false;
+  renderTimeline();
+  renderEvents();
+  scheduleSave();
+  toast(`${typeLabel(type)} · ${fmt(ev.time)}`, 'ok');
+}
+
+async function editEvent(id) {
+  const ev = state.events.find(e => e.id === id);
+  if (!ev) return;
+  const r = await openForm('Редактировать отметку', [
+    { name: 'type', label: 'Тип', type: 'select', options: TYPE_OPTIONS },
+    { name: 'time', label: 'Таймкод (ЧЧ:ММ:СС.мс)', type: 'text', validate: TIME_VALIDATE },
+    { name: 'title', label: 'Название', type: 'text' },
+    { name: 'comment', label: 'Комментарий', type: 'textarea' },
+    { name: 'review', label: 'Требует дополнительного анализа', type: 'checkbox' },
+  ], { type: ev.type, time: fmt(ev.time), title: ev.title, comment: ev.comment, review: ev.review });
+  if (!r) return;
+  Object.assign(ev, {
+    type: hasKey(EVENT_TYPES, r.type) ? r.type : ev.type,
+    time: parseTime(r.time),
+    title: r.title.trim().slice(0, 200),
+    comment: r.comment.trim().slice(0, 5000),
+    review: r.review,
+    updatedAt: nowIso(),
+  });
+  renderTimeline(); renderEvents(); scheduleSave();
+  toast('Отметка обновлена', 'ok');
+}
+
+function deleteEvent(id) {
+  const ev = state.events.find(e => e.id === id);
+  if (!ev || !confirm(`Удалить отметку ${fmt(ev.time)} (${typeLabel(ev.type)})?`)) return;
+  state.events = state.events.filter(e => e.id !== id);
+  renderTimeline(); renderEvents(); scheduleSave();
+}
+
+function renderEvents() {
+  const items = sortedEvents().filter(e => state.filterType === 'ALL' || e.type === state.filterType);
+  $('#eventCount').textContent = `Показано: ${items.length} из ${state.events.length} (лимит ${LIMITS.events})`;
+  const list = $('#eventList');
+  if (!items.length) {
+    list.replaceChildren(h('div', { class: 'empty', text: 'Отметок нет. Нажмите тип события или клавишу E во время просмотра.' }));
+    return;
+  }
+  list.replaceChildren(...items.map(e => {
+    const meta = EVENT_TYPES[e.type];
+    return h('div', { class: 'item' },
+      h('div', { class: 'item-top' },
+        h('span', { class: 'badge', css: { '--c': meta.color }, text: e.type.replace('_', ' ') }),
+        h('button', { class: 'small tcbtn', 'data-seek': e.time, text: fmt(e.time) }),
+        e.review ? h('span', { class: 'flag', text: 'анализ' }) : null),
+      h('div', { class: 'item-title', text: e.title || meta.label }),
+      e.comment ? h('div', { class: 'item-text', text: e.comment }) : null,
+      h('div', { class: 'item-actions' },
+        h('button', { class: 'small', 'data-edit-event': e.id, text: 'Изменить' }),
+        h('button', { class: 'small danger', 'data-del-event': e.id, text: 'Удалить' })));
+  }));
+}
+
+/* ================= Таймлайн ================= */
+function setFilter(type) {
+  if (type !== 'ALL' && !hasKey(EVENT_TYPES, type)) return;
+  state.filterType = type;
+  $('#filterType').value = type;
+  $$('#legend .chip').forEach(c => c.classList.toggle('active', c.dataset.filter === type));
+  renderTimeline();
+  renderEvents();
+}
+
+function renderTimeline() {
+  const d = state.duration;
+  $('#tlEnd').textContent = d ? fmt(d) : '—';
+  $('#tlStart').textContent = fmt(0);
+  const markers = $('#tlMarkers');
+  if (!d) { markers.replaceChildren(); return; }
+  const evs = state.events.filter(e => state.filterType === 'ALL' || e.type === state.filterType);
+  const ticks = state.frames.map(f =>
+    h('div', { class: 'tl-frame', css: { left: pct(f.time, d) + '%' }, title: 'Кадр ' + fmt(f.time) }));
+  const marks = evs.map(e =>
+    h('div', {
+      class: 'tl-marker',
+      'data-ev': e.id,
+      css: { left: pct(e.time, d) + '%', background: EVENT_TYPES[e.type].color },
+      title: `${fmt(e.time)} · ${typeLabel(e.type)}${e.title ? ' — ' + e.title : ''}`,
+    }));
+  // Маркеры заметок (тонкие желтые полоски)
+  const noteMarks = state.notes.map(n =>
+    h('div', {
+      class: 'tl-frame',
+      css: { left: pct(n.time, d) + '%', height: '12px', background: '#eab308' },
+      title: `Заметка: ${n.category} — ${n.text.slice(0, 60)}`,
+    }));
+  markers.replaceChildren(...ticks, ...marks, ...noteMarks);
+  updateTimeDisplay();
+}
+
+function seekTo(t) {
+  if (!objectUrl) { toast('Загрузите видео, чтобы перейти к таймкоду', 'err'); return; }
+  const max = hasDuration() ? video.duration : Infinity;
+  video.currentTime = clamp(Number(t) || 0, 0, max);
+  updateTimeDisplay();
+}
+
+function updateTimeDisplay() {
+  const t = video.currentTime || 0;
+  const d = state.duration || 0;
+  $('#tcCurrent').textContent = fmt(t);
+  $('#tcDuration').textContent = '/ ' + fmt(d);
+  $('#tlPlayhead').style.left = pct(t, d) + '%';
+  $('#tlProgress').style.width = pct(t, d) + '%';
+  $('#evTimeLabel').textContent = fmt(t);
+  $('#noteTimeLabel').textContent = fmt(t);
+}
+
+function syncPlayBtn() {
+  $('#btnPlay').textContent = video.paused ? '▶ Играть' : '❚❚ Пауза';
+}
+
+function togglePlay() {
+  if (!objectUrl) return;
+  if (video.paused) video.play().catch(err => toast('Не удалось воспроизвести: ' + errText(err), 'err'));
+  else video.pause();
+}
+
+function stepFrame(dir) {
+  if (!objectUrl) return;
+  video.pause();
+  seekTo(video.currentTime + dir / Number($('#fps').value));
+}
+
+/* ================= Кадры ================= */
+function grabFrame() {
+  if (!objectUrl || video.readyState < 2 || !video.videoWidth) {
+    toast('Видео ещё не готово к захвату кадра', 'err');
+    return null;
+  }
+  try {
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth;
+    c.height = video.videoHeight;
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/png');
+    if (!url.startsWith('data:image/png;base64,') || url.length < 100) throw new Error('браузер не вернул изображение');
+    return url;
+  } catch (e) {
+    toast('Не удалось захватить кадр: ' + errText(e), 'err');
+    return null;
+  }
+}
+
+function frameFileName(f, index) {
+  return `${baseName()}_F${String(index + 1).padStart(3, '0')}_${fmt(f.time).replace(/[:.]/g, '-')}.png`;
+}
+
+function screenshot() {
+  const url = grabFrame();
+  if (!url) return;
+  download(`${baseName()}_${fmt(video.currentTime).replace(/[:.]/g, '-')}.png`, new Blob([dataUrlToBytes(url)], { type: 'image/png' }));
+  toast('Скриншот сохранён', 'ok');
+}
+
+/** Проверяет, нет ли уже кадра в окне ±0.5 секунды от текущего времени. */
+function findFrameNearTime(t, tolerance = 0.5) {
+  return state.frames.find(f => Math.abs(f.time - t) <= tolerance);
+}
+
+/** Добавляет кадр. Успехом считается только ответ IndexedDB без ошибки. */
+async function captureFrame() {
+  if (!requireVideo()) return;
+  if (!canAdd(state.frames.length, LIMITS.frames, 'кадров')) return;
+  const existing = findFrameNearTime(video.currentTime);
+  if (existing) {
+    toast(`Кадр уже существует на ${fmt(existing.time)} (ближайший доступен)`, 'err');
+    return;
+  }
+  const url = grabFrame();
+  if (!url) return;
+  if (framesCharsTotal() + url.length > LIMITS.frameChars) {
+    toast('Достигнут лимит объёма кадров в памяти. Скачайте ZIP и удалите лишние кадры.', 'err');
+    return;
+  }
+  const frame = { id: uid(), time: video.currentTime, caption: '', comment: '', createdAt: nowIso(), dataUrl: url, persisted: false };
+  state.frames.push(frame);
+  renderFrames(); renderTimeline(); scheduleSave();
+
+  const r = await saveFrameImage(frame.id, url);
+  frame.persisted = r.ok;
+  renderFrames();
+  if (r.ok) {
+    toast(`Кадр ${fmt(frame.time)} сохранён`, 'ok');
+  } else {
+    toast(`Кадр ${fmt(frame.time)} добавлен, но изображение НЕ сохранено в IndexedDB (${r.error}). Оно доступно только до перезагрузки страницы — скачайте PNG или ZIP.`, 'err');
+  }
+}
+
+async function retryFrameSave(id) {
+  const f = state.frames.find(x => x.id === id);
+  if (!f || !f.dataUrl) return;
+  const r = await saveFrameImage(f.id, f.dataUrl);
+  f.persisted = r.ok;
+  renderFrames();
+  if (r.ok) toast('Изображение кадра сохранено', 'ok');
+  else toast('Сохранить не удалось: ' + r.error, 'err');
+}
+
+async function deleteFrame(id) {
+  const f = state.frames.find(x => x.id === id);
+  if (!f || !confirm(`Удалить кадр ${fmt(f.time)}?`)) return;
+  state.frames = state.frames.filter(x => x.id !== id);
+  await deleteFrameImage(id);
+  renderFrames(); renderTimeline(); scheduleSave();
+}
+
+function downloadFrame(id) {
+  const list = sortedFrames();
+  const idx = list.findIndex(f => f.id === id);
+  const f = list[idx];
+  if (!f || !f.dataUrl) { toast('Изображение этого кадра недоступно', 'err'); return; }
+  download(frameFileName(f, idx), new Blob([dataUrlToBytes(f.dataUrl)], { type: 'image/png' }));
+}
+
+/* ZIP без сжатия (метод STORE), без внешних библиотек */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZip(files) {
+  const enc = new TextEncoder();
+  const now = new Date();
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const parts = [], central = [];
+  let offset = 0;
+
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    const data = f.data;
+    const crc = crc32(data);
+
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true);
+    lh.setUint16(4, 20, true);
+    lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true);
+    lh.setUint16(12, dosDate, true);
+    lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true);
+    lh.setUint32(22, data.length, true);
+    lh.setUint16(26, name.length, true);
+    lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true);
+    ch.setUint16(4, 20, true);
+    ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true);
+    ch.setUint16(14, dosDate, true);
+    ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true);
+    ch.setUint32(24, data.length, true);
+    ch.setUint16(28, name.length, true);
+    ch.setUint16(30, 0, true);
+    ch.setUint16(32, 0, true);
+    ch.setUint16(34, 0, true);
+    ch.setUint16(36, 0, true);
+    ch.setUint32(38, 0, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+
+    offset += 30 + name.length + data.length;
+  }
+
+  const cdSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(4, 0, true);
+  end.setUint16(6, 0, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true);
+  end.setUint32(16, offset, true);
+  end.setUint16(20, 0, true);
+
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+
+function downloadZip() {
+  const files = sortedFrames()
+    .map((f, i) => ({ f, i }))
+    .filter(x => x.f.dataUrl)
+    .map(x => ({ name: frameFileName(x.f, x.i), data: dataUrlToBytes(x.f.dataUrl) }));
+  if (!files.length) { toast('Нет кадров с изображениями для архива', 'err'); return; }
+  download(`deadlock_frames_${stamp()}.zip`, buildZip(files));
+  toast(`Архив: ${files.length} кадров`, 'ok');
+}
+
+function renderFrames() {
+  const fr = sortedFrames();
+  $('#frameCount').textContent = `Кадров: ${fr.length} из ${LIMITS.frames}`;
+  const g = $('#gallery');
+  if (!fr.length) {
+    g.replaceChildren(h('div', { class: 'empty', css: { 'grid-column': '1/-1' },
+      text: 'Кадров пока нет. Нажмите «＋ Кадр в галерею» или клавишу F.' }));
+    return;
+  }
+  g.replaceChildren(...fr.map((f, i) =>
+    h('div', { class: 'card', 'data-id': f.id },
+      h('div', { class: 'thumb' },
+        f.dataUrl
+          ? h('img', { src: f.dataUrl, alt: `кадр F${i + 1}`, 'data-act': 'preview' })
+          : h('div', { class: 'nothumb', text: 'изображение недоступно (захватите кадр заново)' })),
+      h('div', { class: 'card-body' },
+        h('div', { class: 'row' },
+          h('span', { class: 'ref', text: `F${i + 1}` }),
+          h('button', { class: 'small tcbtn', 'data-act': 'seek', 'data-time': f.time, text: fmt(f.time) }),
+          f.dataUrl && !f.persisted ? h('span', { class: 'flag', text: 'только до перезагрузки' }) : null),
+        h('input', { 'data-field': 'caption', value: f.caption, placeholder: 'Подпись' }),
+        h('textarea', { 'data-field': 'comment', rows: '2', placeholder: 'Комментарий', value: f.comment }),
+        h('div', { class: 'row' },
+          h('button', { class: 'small', 'data-act': 'dl', 'data-id': f.id, disabled: f.dataUrl ? undefined : true, text: 'PNG' }),
+          f.dataUrl && !f.persisted
+            ? h('button', { class: 'small', 'data-act': 'retry', 'data-id': f.id, text: 'Сохранить в IndexedDB' })
+            : null,
+          h('button', { class: 'small danger', 'data-act': 'del', 'data-id': f.id, text: 'Удалить' }))))));
+}
+
+/* ================= Заметки ================= */
+function addNote() {
+  if (!requireVideo()) return;
+  if (!canAdd(state.notes.length, LIMITS.notes, 'заметок')) return;
+  const text = $('#noteText').value.trim().slice(0, 5000);
+  if (!text) { toast('Введите текст заметки', 'err'); return; }
+  const now = nowIso();
+  const category = NOTE_CATEGORIES.includes($('#noteCat').value) ? $('#noteCat').value : 'Общее';
+  state.notes.push({ id: uid(), time: video.currentTime, category, text, createdAt: now, updatedAt: now });
+  $('#noteText').value = '';
+  renderNotes(); scheduleSave();
+  toast(`Заметка на ${fmt(video.currentTime)}`, 'ok');
+}
+
+async function editNote(id) {
+  const n = state.notes.find(x => x.id === id);
+  if (!n) return;
+  const r = await openForm('Редактировать заметку', [
+    { name: 'category', label: 'Категория', type: 'select', options: NOTE_CATEGORIES.map(c => [c, c]) },
+    { name: 'time', label: 'Таймкод (ЧЧ:ММ:СС.мс)', type: 'text', validate: TIME_VALIDATE },
+    { name: 'text', label: 'Текст', type: 'textarea' },
+  ], { category: n.category, time: fmt(n.time), text: n.text });
+  if (!r) return;
+  Object.assign(n, {
+    category: NOTE_CATEGORIES.includes(r.category) ? r.category : 'Общее',
+    time: parseTime(r.time),
+    text: r.text.trim().slice(0, 5000),
+    updatedAt: nowIso(),
+  });
+  renderNotes(); scheduleSave();
+  toast('Заметка обновлена', 'ok');
+}
+
+function deleteNote(id) {
+  const n = state.notes.find(x => x.id === id);
+  if (!n || !confirm(`Удалить заметку ${fmt(n.time)}?`)) return;
+  state.notes = state.notes.filter(x => x.id !== id);
+  renderNotes(); scheduleSave();
+}
+
+function renderNotes() {
+  const q = state.noteSearch.trim().toLowerCase();
+  const items = sortedNotes().filter(n =>
+    (state.noteCat === 'ALL' || n.category === state.noteCat) &&
+    (!q || (n.text + ' ' + n.category + ' ' + fmt(n.time)).toLowerCase().includes(q)));
+  $('#noteCount').textContent = `Показано: ${items.length} из ${state.notes.length} (лимит ${LIMITS.notes})`;
+  const list = $('#noteList');
+  if (!items.length) {
+    list.replaceChildren(h('div', { class: 'empty', text: 'Заметок нет.' }));
+    return;
+  }
+  list.replaceChildren(...items.map(n =>
+    h('div', { class: 'item' },
+      h('div', { class: 'item-top' },
+        h('button', { class: 'small tcbtn', 'data-seek': n.time, text: fmt(n.time) }),
+        h('span', { class: 'cat', text: n.category })),
+      h('div', { class: 'item-text', css: { color: 'var(--text)' }, text: n.text }),
+      h('div', { class: 'item-actions' },
+        h('button', { class: 'small', 'data-edit-note': n.id, text: 'Изменить' }),
+        h('button', { class: 'small danger', 'data-del-note': n.id, text: 'Удалить' })))));
+}
+
+/* ================= Отчёт для DEADLOCK COACH ================= */
+function buildReport() {
+  const L = [];
+  const evs = sortedEvents();
+  const frames = sortedFrames();
+  const fRef = new Map(frames.map((f, i) => [f.id, 'F' + (i + 1)]));
+  const line = e => `[${fmt(e.time)}] ${typeLabel(e.type)}${e.title ? ' — ' + e.title : ''}` +
+                    (e.comment ? `\n    Комментарий: ${e.comment}` : '') +
+                    (e.review ? '\n    Требует анализа' : '');
+  const byType = {};
+  evs.forEach(e => { byType[e.type] = (byType[e.type] || 0) + 1; });
+  const typeSummary = Object.keys(byType).map(k => `${k.replace('_', ' ')}: ${byType[k]}`).join(', ') || '—';
+  const block = (arr, empty) => arr.length ? arr.map(line).join('\n') : empty;
+
+  L.push('01 — DEADLOCK COACH', '');
+
+  L.push('## 1. Информация о матче',
+    `Матч / название: ${v(state.meta.matchName)}`,
+    `Герой игрока: ${v(state.meta.hero)}`,
+    `Результат: ${v(state.meta.result)}`,
+    `Файл записи: ${v(state.videoName)}`,
+    `Длительность записи: ${state.duration ? fmt(state.duration) : 'не определена'}`,
+    `Отчёт составлен: ${new Date().toLocaleString('ru-RU')}`, '');
+
+  L.push('## 2. Краткое описание записи', v(state.meta.description, 'не заполнено'), '');
+
+  L.push('## 3. Все отмеченные игровые ситуации',
+    `Всего отметок: ${evs.length} (${typeSummary})`,
+    block(evs, 'Отметок нет.'), '');
+
+  L.push('## 4. Ошибки игрока',
+    block(evs.filter(e => e.type === 'MISTAKE'), 'Отмеченных ошибок нет.'), '');
+
+  L.push('## 5. Хорошие решения',
+    block(evs.filter(e => e.type === 'GOOD_PLAY'), 'Отмеченных хороших решений нет.'), '');
+
+  L.push('## 6. Ситуации, требующие дополнительного анализа',
+    block(evs.filter(e => e.review), 'Пользователь не отметил ситуаций для дополнительного анализа.'), '');
+
+  L.push('## 7. Ссылки между заметками и кадрами');
+  L.push(frames.length
+    ? 'Кадры галереи:\n' + frames.map((f, i) =>
+        `F${i + 1} [${fmt(f.time)}]${f.caption ? ' ' + f.caption : ''}${f.comment ? ' — ' + f.comment : ''}`).join('\n')
+    : 'Кадров нет.');
+  L.push('');
+  if (sortedNotes().length) {
+    L.push('Заметки:');
+    sortedNotes().forEach(n => {
+      const linked = frames.filter(f => Math.abs(f.time - n.time) <= 5).map(f => fRef.get(f.id));
+      L.push(`- [${fmt(n.time)}] (${n.category}) ${n.text}` +
+        `\n    Кадры в пределах ±5 с: ${linked.length ? linked.join(', ') : 'нет'}`);
+    });
+  } else {
+    L.push('Заметок нет.');
+  }
+  L.push('');
+
+  L.push('## 8. Итоговый комментарий пользователя', v(state.meta.finalComment, 'не заполнено'), '');
+
+  L.push('---',
+    'Отчёт содержит только отметки, заметки, кадры и описания, введённые пользователем. Игровые события не добавлялись автоматически.');
+
+  return L.join('\n');
+}
+
+function renderReportPreview() {
+  const el = $('#reportPreview');
+  if (el) el.value = buildReport();
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (!ok) { toast('Не удалось скопировать. Выделите текст в предпросмотре вручную.', 'err'); return; }
+  }
+  toast('Отчёт скопирован в буфер обмена', 'ok');
+}
+
+/* ================= Мета-поля отчёта ================= */
+function renderMeta() {
+  $('#mName').value = state.meta.matchName;
+  $('#mHero').value = state.meta.hero;
+  $('#mResult').value = state.meta.result;
+  $('#mDesc').value = state.meta.description;
+  $('#mFinal').value = state.meta.finalComment;
+}
+
+function updateStorageInfo() {
+  const unsaved = state.frames.filter(f => f.dataUrl && !f.persisted).length;
+  $('#storageInfo').textContent =
+    `В проекте: отметок ${state.events.length}, заметок ${state.notes.length}, кадров ${state.frames.length}` +
+    (unsaved ? `, из них ${unsaved} только до перезагрузки` : '') + '.';
+}
+
+/* ================= Общая отрисовка ================= */
+function renderAll() {
+  renderTimeline();
+  renderEvents();
+  renderNotes();
+  renderFrames();
+  renderReportPreview();
+  updateTimeDisplay();
+  updateStorageInfo();
+}
+
+/* ================= Видео: загрузка, сохранение, восстановление ================= */
+function attachVideo(blob, name, source) {
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(blob);
+  videoSource = source;
+  expectedDuration = state.duration;
+  state.videoName = name;
+  $('#placeholder').hidden = true;
+  $('#videoName').textContent = `${name} · ${mb(blob.size)}`;
+  video.src = objectUrl;
+  video.playbackRate = Number($('#speed').value);
+  video.load();
+}
+
+function detachVideo() {
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = null;
+  videoSource = null;
+  video.removeAttribute('src');
+  video.load();
+  $('#placeholder').hidden = false;
+  $('#videoName').textContent = 'Видео не загружено';
+  updateTimeDisplay();
+  syncPlayBtn();
+}
+
+/** Явный выбор файла: новое видео сразу воспроизводится и заменяет запись проекта. */
+async function loadVideo(file) {
+  if (!file) return;
+  const ok = /^video\/(mp4|webm)$/i.test(file.type) || /\.(mp4|webm)$/i.test(file.name);
+  if (!ok) { toast('Поддерживаются только файлы MP4 и WebM', 'err'); return; }
+
+  let previous = null;
+  if (idb) {
+    try { previous = await getVideoRecord(); }
+    catch (e) { toast('Не удалось прочитать прежнюю копию видео: ' + errText(e), 'err'); }
+  }
+
+  attachVideo(file, file.name, 'file');
+
+  if (!idb) {
+    setVideoStatus('Хранилище недоступно: видео открыто, но НЕ сохранено. После перезагрузки его нужно будет выбрать заново.', 'err');
+    scheduleSave();
+    return;
+  }
+
+  setVideoStatus('Сохраняем видео в хранилище браузера…', 'muted');
+  const prevText = previous ? `В хранилище осталась прежняя копия «${previous.name}».` : 'Прежней копии в хранилище нет.';
+  try {
+    await saveVideo(file);
+    setVideoStatus(`Видео сохранено в браузере: ${file.name} (${mb(file.size)}).`, 'ok');
+  } catch (e) {
+    const quota = e && e.name === 'QuotaExceededError';
+    const text = quota
+      ? `Новое видео НЕ сохранено: в хранилище браузера не хватает места. ${prevText}`
+      : `Новое видео НЕ сохранено: ${errText(e)}. ${prevText}`;
+    setVideoStatus(text, 'err');
+    toast(text, 'err');
+  }
+  scheduleSave();
+}
+
+async function restoreVideo() {
+  if (!idb) { setVideoStatus('Хранилище видео недоступно: видео нужно будет выбрать заново.', 'err'); return; }
+  let rec;
+  try { rec = await getVideoRecord(); }
+  catch (e) { setVideoStatus('Не удалось прочитать сохранённое видео: ' + errText(e), 'err'); return; }
+  if (!rec) {
+    setVideoStatus(state.videoName
+      ? `Сохранённое видео не найдено (${state.videoName}). Выберите файл повторно.`
+      : 'Видео не загружено.', state.videoName ? 'err' : 'muted');
+    return;
+  }
+  if (!(rec.blob instanceof Blob) || rec.blob.size === 0) {
+    setVideoStatus('Сохранённое видео повреждено. Выберите файл повторно.', 'err');
+    return;
+  }
+  attachVideo(rec.blob, rec.name, 'storage');
+  setVideoStatus(`Видео восстановлено из хранилища: ${rec.name}`, 'ok');
+}
+
+function onLoadedMetadata() {
+  const d = hasDuration() ? video.duration : 0;
+  if (expectedDuration && d && Math.abs(expectedDuration - d) > 1) {
+    toast('Длительность видео отличается от сохранённого проекта. Проверьте, что открыт тот же файл записи.', 'err');
+  }
+  expectedDuration = 0;
+  state.duration = d;
+  if (!d) toast('Браузер не определил длительность видео: таймлайн работает ограниченно', 'err');
+  renderTimeline();
+  updateTimeDisplay();
+  scheduleSave();
+}
+
+function onVideoError() {
+  if (!objectUrl) return;
+  if (videoSource === 'storage') {
+    setVideoStatus('Сохранённое видео повреждено или не читается. Выберите файл повторно — отметки сохранятся.', 'err');
+  }
+  toast('Не удалось открыть видео. Поддерживаются MP4 (H.264) и WebM; некоторые кодеки браузер не читает.', 'err');
+}
+
+/* ================= Таймлайн: мышь и касания ================= */
+function setupTimeline() {
+  const tl = $('#timeline');
+  let dragging = false;
+  const seekFromX = x => {
+    const r = tl.getBoundingClientRect();
+    const ratio = clamp((x - r.left) / r.width, 0, 1);
+    if (hasDuration()) seekTo(ratio * video.duration);
+  };
+  tl.addEventListener('pointerdown', e => {
+    if (e.target.dataset.ev || !objectUrl) return;
+    dragging = true;
+    tl.setPointerCapture(e.pointerId);
+    seekFromX(e.clientX);
+  });
+  tl.addEventListener('pointermove', e => { if (dragging) seekFromX(e.clientX); });
+  const stop = () => { dragging = false; };
+  tl.addEventListener('pointerup', stop);
+  tl.addEventListener('pointercancel', stop);
+  tl.addEventListener('click', e => {
+    const m = e.target.closest('[data-ev]');
+    if (!m) return;
+    const ev = state.events.find(x => x.id === m.dataset.ev);
+    if (ev) seekTo(ev.time);
+  });
+
+  const legend = $('#legend');
+  legend.replaceChildren(
+    ...TYPE_KEYS.map(k => h('button', { class: 'chip', 'data-filter': k, css: { '--c': EVENT_TYPES[k].color }, text: k.replace('_', ' ') })),
+    h('button', { class: 'chip active', 'data-filter': 'ALL', css: { '--c': '#cbd5e1' }, text: 'Все' }));
+  legend.addEventListener('click', e => {
+    const b = e.target.closest('[data-filter]');
+    if (b) setFilter(b.dataset.filter);
+  });
+}
+
+/* ================= Настройка интерфейса ================= */
+function setupUI() {
+  $('#evType').replaceChildren(...TYPE_OPTIONS.map(([k, t]) => h('option', { value: k, text: t })));
+  $('#filterType').replaceChildren(
+    h('option', { value: 'ALL', text: 'Все типы' }),
+    ...TYPE_OPTIONS.map(([k, t]) => h('option', { value: k, text: t })));
+  $('#quickTypes').replaceChildren(...TYPE_KEYS.map(k =>
+    h('button', { 'data-quick': k, css: { '--c': EVENT_TYPES[k].color }, text: k.replace('_', ' ') })));
+  $('#noteCat').replaceChildren(...NOTE_CATEGORIES.map(c => h('option', { value: c, text: c })));
+  $('#noteFilterCat').replaceChildren(
+    h('option', { value: 'ALL', text: 'Все категории' }),
+    ...NOTE_CATEGORIES.map(c => h('option', { value: c, text: c })));
+  $('#mResult').replaceChildren(...RESULTS.map(r => h('option', { value: r, text: r || '—' })));
+
+  // Видео
+  $('#btnOpenVideo').onclick = () => $('#videoFile').click();
+  $('#videoFile').addEventListener('change', e => { loadVideo(e.target.files[0]); e.target.value = ''; });
+  video.addEventListener('loadedmetadata', onLoadedMetadata);
+
+  // Drag & drop video
+  const hint = $('#dragHint');
+  const videoWrap = $('.video-wrap');
+  ['dragover', 'dragleave', 'drop'].forEach(t => videoWrap.addEventListener(t, e => { e.preventDefault(); }));
+  ['dragenter', 'dragleave'].forEach(t => videoWrap.addEventListener(t, e => { e.preventDefault(); hint.classList.add('drag-hint'); }));
+  ['dragexit', 'dragleave'].forEach(t => videoWrap.addEventListener(t, e => { e.preventDefault(); hint.classList.remove('drag-hint'); }));
+  videoWrap.addEventListener('drop', e => {
+    e.preventDefault();
+    hint.classList.remove('drag-hint');
+    const file = e.dataTransfer.files[0];
+    if (file) loadVideo(file);
+  });
+  video.addEventListener('timeupdate', updateTimeDisplay);
+  video.addEventListener('seeked', updateTimeDisplay);
+  video.addEventListener('play', syncPlayBtn);
+  video.addEventListener('pause', syncPlayBtn);
+  video.addEventListener('ended', syncPlayBtn);
+  video.addEventListener('error', onVideoError);
+
+  $('#btnPlay').onclick = togglePlay;
+  $('#btnBack5').onclick = () => seekTo(video.currentTime - 5);
+  $('#btnFwd5').onclick = () => seekTo(video.currentTime + 5);
+  $('#btnPrevFrame').onclick = () => stepFrame(-1);
+  $('#btnNextFrame').onclick = () => stepFrame(1);
+  $('#speed').addEventListener('change', e => { video.playbackRate = Number(e.target.value); });
+  const goto = () => {
+    const t = parseTime($('#gotoInput').value);
+    if (t === null) { toast('Неверный формат. Пример: 12:34 или 1:02:03.500', 'err'); return; }
+    seekTo(t);
+  };
+  $('#btnGoto').onclick = goto;
+  $('#gotoInput').addEventListener('keydown', e => { if (e.key === 'Enter') goto(); });
+  $('#btnShot').onclick = () => { if (requireVideo()) screenshot(); };
+  $('#btnCapture').onclick = captureFrame;
+
+  // Таймлайн и фильтр
+  $('#filterType').addEventListener('change', e => setFilter(e.target.value));
+  setupTimeline();
+
+  // Отметки
+  $('#btnAddEvent').onclick = () => addEvent();
+  $('#evTitle').addEventListener('keydown', e => { if (e.key === 'Enter') addEvent(); });
+  $('#quickTypes').addEventListener('click', e => {
+    const b = e.target.closest('[data-quick]');
+    if (b) addEvent(b.dataset.quick);
+  });
+  $('#eventList').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.seek !== undefined) seekTo(Number(b.dataset.seek));
+    else if (b.dataset.editEvent) editEvent(b.dataset.editEvent);
+    else if (b.dataset.delEvent) deleteEvent(b.dataset.delEvent);
+  });
+
+  // Кадры
+  $('#gallery').addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'preview') previewImage(el.src);
+    else if (act === 'seek') seekTo(Number(el.dataset.time));
+    else if (act === 'dl') downloadFrame(el.dataset.id);
+    else if (act === 'retry') retryFrameSave(el.dataset.id);
+    else if (act === 'del') deleteFrame(el.dataset.id);
+  });
+  $('#gallery').addEventListener('input', e => {
+    const field = e.target.dataset.field;
+    if (field !== 'caption' && field !== 'comment') return;
+    const card = e.target.closest('.card');
+    const f = state.frames.find(x => x.id === (card && card.dataset.id));
+    if (!f) return;
+    f[field] = e.target.value.slice(0, field === 'caption' ? 300 : 5000);
+    scheduleSave();
+  });
+  $('#btnZip').onclick = downloadZip;
+
+  // Заметки
+  $('#btnAddNote').onclick = addNote;
+  $('#noteText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addNote(); });
+  $('#noteSearch').addEventListener('input', e => { state.noteSearch = e.target.value; renderNotes(); });
+  $('#noteFilterCat').addEventListener('change', e => { state.noteCat = e.target.value; renderNotes(); });
+  $('#noteList').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.seek !== undefined) seekTo(Number(b.dataset.seek));
+    else if (b.dataset.editNote) editNote(b.dataset.editNote);
+    else if (b.dataset.delNote) deleteNote(b.dataset.delNote);
+  });
+
+  // Отчёт: поля и кнопки
+  const metaMap = { mName: 'matchName', mHero: 'hero', mResult: 'result', mDesc: 'description', mFinal: 'finalComment' };
+  Object.entries(metaMap).forEach(([id, key]) => {
+    const handler = e => {
+      let val = e.target.value;
+      if (key === 'result' && !RESULTS.includes(val)) val = '';
+      state.meta[key] = val.slice(0, key === 'matchName' ? 200 : key === 'hero' ? 100 : 5000);
+      scheduleSave();
+    };
+    $('#' + id).addEventListener('input', handler);
+    $('#' + id).addEventListener('change', handler);
+  });
+  $('#btnCopyReport').onclick = () => copyText(buildReport());
+  $('#btnDlTxt').onclick = () => {
+    download(`deadlock_coach_report_${stamp()}.txt`, new Blob([buildReport()], { type: 'text/plain;charset=utf-8' }));
+    toast('TXT-отчёт сохранён', 'ok');
+  };
+  $('#btnDlJson').onclick = exportProject;
+
+  // Проект
+  $('#btnSaveJson').onclick = exportProject;
+  $('#btnLoadJson').onclick = () => $('#jsonFile').click();
+  $('#jsonFile').addEventListener('change', e => { if (e.target.files[0]) importJsonFile(e.target.files[0]); e.target.value = ''; });
+  $('#btnClear').onclick = clearProject;
+
+  // AI-анализ
+  $('#aiAnalyze').onclick = aiAnalyze;
+  $('#aiCancel').onclick = () => { if (aiAbortController) { aiAbortController.abort(); aiAbortController = null; } };
+  $('#aiTestKey').onclick = async () => {
+    const key = $('#aiKey').value.trim();
+    if (!key) { toast('Введите ключ', 'err'); return; }
+    try {
+      await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
+      toast('Ключ валиден', 'ok');
+    } catch { toast('Ошибка проверки ключа', 'err'); }
+  };
+
+  // Coach
+  $('#coachAnalyze').onclick = coachAnalyze;
+  $('#coachCopy').onclick = coachCopy;
+  $('#coachDl').onclick = coachDl;
+
+  // Вкладки
+  $$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // Горячие клавиши
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('input,textarea,select')) return;
+    if ($('#dialog').open) return;
+    switch (e.key) {
+      case ' ': e.preventDefault(); togglePlay(); break;
+      case 'ArrowLeft':  e.preventDefault(); seekTo(video.currentTime - (e.shiftKey ? 1 : 5)); break;
+      case 'ArrowRight': e.preventDefault(); seekTo(video.currentTime + (e.shiftKey ? 1 : 5)); break;
+      case ',': stepFrame(-1); break;
+      case '.': stepFrame(1); break;
+      case 'f': case 'F': captureFrame(); break;
+      case 'e': case 'E': addEvent(); break;
+      case 'n': case 'N':
+        if (e.shiftKey) { const nextFrame = sortedFrames().find(f => f.time > video.currentTime + 0.1); if (nextFrame) seekTo(nextFrame.time); else toast('Дальше кадров нет', 'muted'); }
+        else { const nextEvent = sortedEvents().find(ev => ev.time > video.currentTime + 0.1); if (nextEvent) seekTo(nextEvent.time); else toast('Дальше отметок нет', 'muted'); }
+        break;
+      case 'p': case 'P':
+        if (e.shiftKey) { const prevFrame = [...sortedFrames()].reverse().find(f => f.time < video.currentTime - 0.1); if (prevFrame) seekTo(prevFrame.time); else toast('Ранее кадров нет', 'muted'); }
+        else { const prevEvent = [...sortedEvents()].reverse().find(ev => ev.time < video.currentTime - 0.1); if (prevEvent) seekTo(prevEvent.time); else toast('Ранее отметок нет', 'muted'); }
+        break;
+      case 'a': case 'A': showTab('ai-analysis'); break;
+      case 'c': case 'C': showTab('coach'); break;
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (saveTimer) { clearTimeout(saveTimer); persist(); }
+  });
+}
+
+function showTab(name) {
+  $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  $$('.tabpane').forEach(p => { p.hidden = p.id !== 'tab-' + name; });
+  if (name === 'report') renderReportPreview();
+  if (name === 'ai-analysis') renderAIList();
+  if (name === 'coach') renderCoachReport();
+}
+
+/* ================= AI-слой (Gemini) ================= */
+let aiAbortController = null;
+
+async function aiFetch(endpoint, body, apiKey) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta${endpoint}?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: aiAbortController?.signal,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(`Gemini ${res.status}: ${err.error?.message || err.message}`);
+  }
+  return res.json();
+}
+
+function buildGeminiPrompt(events, notes, frames, videoMeta, mode, granularity) {
+  const frameStep = granularity === 'fine' ? 1 : 10;
+  const sampledFrames = frames.filter((f, i) => i % frameStep === 0).slice(0, 20);
+
+  const context = `Видео матча Deadlock. Длительность: ${videoMeta.duration ? fmt(videoMeta.duration) : 'неизвестна'}. Герой: ${videoMeta.hero || 'не указан'}.`;
+
+  const framesDesc = sampledFrames.length
+    ? 'Ключевые кадры: ' + sampledFrames.map((f, i) => `F${i+1}@${fmt(f.time)}`).join(', ')
+    : 'Кадров нет.';
+
+  const eventsDesc = events.length
+    ? 'Отметки пользователя:\n' + events.slice(0, 30).map(e => `  [${fmt(e.time)}] ${typeLabel(e.type)}${e.title ? ' — ' + e.title : ''}`).join('\n')
+    : 'Отметок пользователя нет.';
+
+  const notesDesc = notes.length
+    ? 'Заметки:\n' + notes.slice(0, 15).map(n => `  [${fmt(n.time)}] ${n.category}: ${n.text.slice(0, 120)}`).join('\n')
+    : 'Заметок нет.';
+
+  let instruction = '';
+  if (mode === 'events') {
+    instruction = `Проанализируй видео и верни JSON-массив событий: [{"time": сек, "type": "FIGHT|DEATH|CHASE|RETREAT|FARM|POSITIONING|MISTAKE|GOOD_PLAY|OTHER", "description": "кратко", "confidence": 0-1}]. Только события, которых нет в отметках пользователя. Максимум 20.`;
+  } else if (mode === 'summary') {
+    instruction = `Дай краткую текстовую сводку матча: общая картина, ключевые моменты, сильные/слабые стороны.`;
+  }
+  return `${context}\n\n${framesDesc}\n\n${eventsDesc}\n\n${notesDesc}\n\n${instruction}`;
+}
+
+async function aiAnalyze() {
+  const apiKey = $('#aiKey').value.trim();
+  const mode = $('#aiMode').value;
+  const granularity = $('#aiGranularity').value;
+  const customPrompt = $('#aiPrompt').value.trim();
+
+  if (mode === 'none') { toast('Выберите режим анализа', 'err'); return; }
+  if (!apiKey) { toast('Введите API ключ Gemini', 'err'); return; }
+  if (!requireVideo()) return;
+
+  $('#aiAnalyze').disabled = true;
+  $('#aiStatus').textContent = 'Анализ…';
+  aiAbortController = new AbortController();
+
+  try {
+    const prompt = customPrompt || buildGeminiPrompt(
+      sortedEvents(), sortedNotes(), sortedFrames(),
+      { duration: state.duration, hero: state.meta.hero },
+      mode, granularity
+    );
+
+    const data = await aiFetch('/models/gemini-1.5-flash:generateContent', {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }
+    }, apiKey);
+
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!text) throw new Error('Пустой ответ от Gemini');
+
+    let result = text;
+    if (mode === 'events') {
+      // Попытка распарсить JSON
+      let parsed;
+      try {
+        const jsonMatch = text.match(/\[[\s\S]*\]/);
+        parsed = JSON.parse(jsonMatch ? jsonMatch[0] : text);
+        if (Array.isArray(parsed)) {
+          const existingTimes = new Set(state.events.map(e => Math.round(e.time)));
+          const newEvents = parsed.filter(e => e.time && e.type && !existingTimes.has(Math.round(e.time)));
+          if (newEvents.length) {
+            for (const e of newEvents) {
+              if (hasKey(EVENT_TYPES, e.type)) {
+                state.events.push({
+                  id: uid(), type: e.type, time: Number(e.time),
+                  title: e.description?.slice(0, 200) || '', comment: `AI: ${e.confidence ? Math.round(e.confidence*100)+'%' : ''}`,
+                  review: true, createdAt: nowIso(), updatedAt: nowIso()
+                });
+              }
+            }
+            renderTimeline(); renderEvents(); scheduleSave();
+            result = `Добавлено ${newEvents.length} AI-отметок (помечены флагом "анализ").`;
+          } else result = 'Новых событий не найдено.';
+        }
+      } catch { result = 'Ошибка парсинга JSON. Ответ:\n' + text.slice(0, 500); }
+    }
+
+    $('#aiStatus').textContent = result;
+    renderAIList();
+    toast('AI-анализ завершён', 'ok');
+  } catch (e) {
+    if (e.name === 'AbortError') $('#aiStatus').textContent = 'Отменено.';
+    else { $('#aiStatus').textContent = 'Ошибка: ' + e.message; toast('AI-анализ не удался: ' + e.message, 'err'); }
+  } finally {
+    $('#aiAnalyze').disabled = false;
+    aiAbortController = null;
+  }
+}
+
+function renderAIList() {
+  const list = $('#aiList');
+  const count = $('#aiCount');
+  const reviewEvents = state.events.filter(e => e.review);
+  count.textContent = `AI-отметок (требуют проверки): ${reviewEvents.length}`;
+  if (!reviewEvents.length) {
+    list.replaceChildren(h('div', { class: 'empty', text: 'AI-отметок пока нет. Нажмите «Анализировать видео».' }));
+    return;
+  }
+  list.replaceChildren(...reviewEvents.map(e => {
+    const meta = EVENT_TYPES[e.type];
+    return h('div', { class: 'item' },
+      h('div', { class: 'item-top' },
+        h('span', { class: 'badge', css: { '--c': meta.color }, text: e.type.replace('_', ' ') }),
+        h('button', { class: 'small tcbtn', 'data-seek': e.time, text: fmt(e.time) }),
+        h('span', { class: 'flag', text: 'AI' })),
+      h('div', { class: 'item-title', text: e.title || meta.label }),
+      e.comment ? h('div', { class: 'item-text', text: e.comment }) : null,
+      h('div', { class: 'item-actions' },
+        h('button', { class: 'small', 'data-edit-event': e.id, text: 'Подтвердить' }),
+        h('button', { class: 'small danger', 'data-del-event': e.id, text: 'Отклонить' })));
+  }));
+}
+
+/* ================= DEADLOCK COACH (Layer B) ================= */
+function buildCoachPrompt(events, notes, frames, meta, mode, focus) {
+  const evs = events.length ? events.map(e => `[${fmt(e.time)}] ${typeLabel(e.type)}${e.title ? ' — ' + e.title : ''}`).join('\n') : '—';
+  const nts = notes.length ? notes.map(n => `[${fmt(n.time)}] ${n.category}: ${n.text}`).join('\n') : '—';
+  const frs = frames.length ? frames.map((f, i) => `F${i+1} [${fmt(f.time)}]${f.caption ? ' ' + f.caption : ''}`).join('\n') : '—';
+
+  const focusInstr = {
+    mechanical: 'Фокус: механика — позиционирование, использование способностей, микро-управление, реакции.',
+    economic: 'Фокус: экономика — фарм, закупки, тайминги предметов, эффективность ресурсов.',
+    general: 'Общий стратегический анализ всех аспектов игры.'
+  }[focus] || '';
+
+  return `Ты — DEADLOCK COACH. Проанализируй матч и дай конкретные рекомендации.
+
+Информация о матче:
+- Название: ${v(meta.matchName)}
+- Герой: ${v(meta.hero)}
+- Результат: ${v(meta.result)}
+- Длительность: ${meta.duration ? fmt(meta.duration) : 'неизвестно'}
+
+События (${events.length}):
+${evs}
+
+Заметки (${notes.length}):
+${nts}
+
+Ключевые кадры (${frames.length}):
+${frs}
+
+${focusInstr}
+
+Верни структурированный текст:
+## Оценка
+Краткая общая оценка (2-3 предложения).
+
+## Сильные стороны
+- Пункт 1
+- Пункт 2
+
+## Слабые стороны
+- Пункт 1
+- Пункт 2
+
+## Рекомендации (с таймкодами)
+1. [HH:MM:SS] Название — детальное описание что сделать и почему
+2. ...
+
+## Упражнения для тренировки
+- Упражнение 1
+- Упражнение 2`;
+}
+
+async function coachAnalyze() {
+  const apiKey = $('#aiKey').value.trim();
+  const mode = $('#coachMode').value;
+  const focus = $('#coachFocus').value;
+
+  if (!apiKey) { toast('Введите API ключ Gemini (вкладка AI-анализ)', 'err'); return; }
+  if (!requireVideo()) return;
+
+  $('#coachAnalyze').disabled = true;
+  $('#coachStatus').textContent = 'Coach анализирует…';
+
+  try {
+    const prompt = buildCoachPrompt(
+      sortedEvents(), sortedNotes(), sortedFrames(), state.meta, mode, focus
+    );
+
+    const data = await aiFetch('/models/gemini-1.5-flash:generateContent', {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 8192 }
+    }, apiKey);
+
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!text) throw new Error('Пустой ответ от Gemini');
+
+    $('#coachReport').value = text;
+    $('#coachStatus').textContent = 'Готово.';
+    toast('Рекомендации Coach получены', 'ok');
+  } catch (e) {
+    $('#coachStatus').textContent = 'Ошибка: ' + e.message;
+    toast('Coach не смог проанализировать: ' + e.message, 'err');
+  } finally {
+    $('#coachAnalyze').disabled = false;
+  }
+}
+
+function renderCoachReport() {
+  // Создаём placeholder если отчёта нет
+  if (!$('#coachReport').value) {
+    $('#coachReport').placeholder = 'Нажмите «Получить рекомендации Coach» после заполнения API ключа и режима.';
+  }
+}
+
+async function coachCopy() {
+  await copyText($('#coachReport').value);
+}
+async function coachDl() {
+  download(`deadlock_coach_${stamp()}.txt`, new Blob([$('#coachReport').value], { type: 'text/plain;charset=utf-8' }));
+  toast('Отчёт Coach сохранён', 'ok');
+}
+
+/* ================= Старт ================= */
+async function init() {
+  setupUI();
+  try { idb = await openDb(); }
+  catch (e) { idb = null; toast('IndexedDB недоступна: видео и кадры не сохранятся после перезагрузки', 'err'); }
+
+  // Инициализация AI режимов
+  $('#aiMode').replaceChildren(
+    h('option', { value: 'none', text: 'Отключить' }),
+    h('option', { value: 'events', text: 'Маркировка событий' }),
+    h('option', { value: 'summary', text: 'Краткая сводка' }));
+  $('#aiGranularity').replaceChildren(
+    h('option', { value: 'coarse', text: 'Крупный план (1 кадр/10 с)' }),
+    h('option', { value: 'fine', text: 'Подробный (1 кадр/1 с)' }));
+
+  $('#coachMode').replaceChildren(
+    h('option', { value: 'general', text: 'Общий анализ' }),
+    h('option', { value: 'mechanical', text: 'Механика и позиционирование' }),
+    h('option', { value: 'economic', text: 'Экономика и тайминги' }));
+
+  const restored = await loadStored();
+  if (!state.projectId) state.projectId = uid();
+
+  if (idb && state.frames.length) {
+    try {
+      const rows = await dbTx('frames', 'readonly', s => s.getAll());
+      const map = new Map((rows || []).map(r => [r.id, r.dataUrl]));
+      state.frames.forEach(f => {
+        const url = map.get(f.id);
+        if (typeof url === 'string' && IMG_RE.test(url)) { f.dataUrl = url; f.persisted = true; }
+      });
+    } catch (e) { toast('Не удалось загрузить изображения кадров: ' + errText(e), 'err'); }
+  }
+
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  await restoreVideo();
+  renderAll();
+  renderMeta();
+  setStatus(restored ? 'Проект восстановлен' : 'Автосохранение включено', 'ok');
+  if (restored) toast('Проект восстановлен.', 'ok');
+  syncPlayBtn();
+}
+
+init();
+})();
+</script>
+</body>
+</html>
