@@ -405,7 +405,7 @@ const state = {
   filterType: 'ALL',
   noteCat: 'ALL',
   noteSearch: '',
-  analysis: { aiResult:'', aiMode:'none', aiPrompt:'', aiUsedFrames:[], aiUpdatedAt:'', coachReport:'', coachMode:'general', coachFocus:'all', coachPrompt:'', coachUseFrames:true, coachUsedFrames:[], coachUpdatedAt:'', knowledge:{build:'',hero:'',fetchedAt:'',source:''} },
+  analysis: { aiResult:'', aiMode:'none', aiPrompt:'', aiGranularity:'coarse', aiUsedFrames:[], aiUpdatedAt:'', coachReport:'', coachMode:'general', coachFocus:'all', coachPrompt:'', coachUseFrames:true, coachUsedFrames:[], coachUpdatedAt:'', knowledge:{build:'',hero:'',fetchedAt:'',source:''} },
 };
 
 const video = document.getElementById('video');
@@ -691,7 +691,7 @@ async function sanitizeProject(d) {
     meta, events, notes, frames,
     rejectedFrames,
     rejectReason: reasons[0] || '',
-    analysis: (() => { const a=isObj(d.analysis)?d.analysis:{}; const refs=x=>Array.isArray(x)?x.slice(0,12).filter(isObj).map(f=>({time:cleanTime(f.time),ref:str(f.ref,12),caption:str(f.caption,300)})):[]; const k=isObj(a.knowledge)?a.knowledge:{}; return { aiResult:str(a.aiResult,100000),aiMode:['none','events','summary'].includes(a.aiMode)?a.aiMode:'none',aiPrompt:str(a.aiPrompt,10000),aiUsedFrames:refs(a.aiUsedFrames),aiUpdatedAt:str(a.aiUpdatedAt,40),coachReport:str(a.coachReport,100000),coachMode:['general','mechanical','economic'].includes(a.coachMode)?a.coachMode:'general',coachFocus:['all','positioning','mechanics','economy','teamfights','map','objectives'].includes(a.coachFocus)?a.coachFocus:'all',coachPrompt:str(a.coachPrompt,10000),coachUseFrames:a.coachUseFrames!==false,coachUsedFrames:refs(a.coachUsedFrames),coachUpdatedAt:str(a.coachUpdatedAt,40),knowledge:{build:str(k.build,40),hero:str(k.hero,100),fetchedAt:str(k.fetchedAt,40),source:str(k.source,500)} }; })(),
+    analysis: (() => { const a=isObj(d.analysis)?d.analysis:{}; const refs=x=>Array.isArray(x)?x.slice(0,12).filter(isObj).map(f=>({time:cleanTime(f.time),ref:str(f.ref,12),caption:str(f.caption,300)})):[]; const k=isObj(a.knowledge)?a.knowledge:{}; return { aiResult:str(a.aiResult,100000),aiMode:['none','events','summary'].includes(a.aiMode)?a.aiMode:'none',aiPrompt:str(a.aiPrompt,10000),aiGranularity:['coarse','fine'].includes(a.aiGranularity)?a.aiGranularity:'coarse',aiUsedFrames:refs(a.aiUsedFrames),aiUpdatedAt:str(a.aiUpdatedAt,40),coachReport:str(a.coachReport,100000),coachMode:['general','mechanical','economic'].includes(a.coachMode)?a.coachMode:'general',coachFocus:['all','positioning','mechanics','economy','teamfights','map','objectives'].includes(a.coachFocus)?a.coachFocus:'all',coachPrompt:str(a.coachPrompt,10000),coachUseFrames:a.coachUseFrames!==false,coachUsedFrames:refs(a.coachUsedFrames),coachUpdatedAt:str(a.coachUpdatedAt,40),knowledge:{build:str(k.build,40),hero:str(k.hero,100),fetchedAt:str(k.fetchedAt,40),source:str(k.source,500)} }; })(),
   };
 }
 
@@ -1937,8 +1937,14 @@ function selectAnalysisFrames(frames, granularity='fine', maxFrames=12) {
   const available=[...frames].filter(f=>f?.dataUrl).sort((a,b)=>a.time-b.time); if(!available.length)return [];
   const interval=granularity==='coarse'?10:granularity==='fine'?1:0; const anchors=[]; let last=-Infinity;
   for(const f of available){if(!anchors.length||interval===0||f.time>=last+interval){anchors.push(f);last=f.time;}}
-  const chosen=new Map(); for(const anchor of anchors){for(const f of available.filter(x=>Math.abs(x.time-anchor.time)<=10)){chosen.set(f.id,f);if(chosen.size>=maxFrames)break;}if(chosen.size>=maxFrames)break;}
-  return [...chosen.values()].sort((a,b)=>a.time-b.time).slice(0,maxFrames);
+  const sampled=anchors.length>maxFrames?Array.from({length:maxFrames},(_,i)=>anchors[Math.round(i*(anchors.length-1)/(maxFrames-1))]):anchors;
+  const chosen=new Map();
+  for(const anchor of sampled){
+    const context=available.filter(x=>Math.abs(x.time-anchor.time)<=10).sort((a,b)=>Math.abs(a.time-anchor.time)-Math.abs(b.time-anchor.time));
+    for(const f of context){if(!chosen.has(f.id))chosen.set(f.id,f);if(chosen.size>=maxFrames)break;}
+    if(chosen.size>=maxFrames)break;
+  }
+  return [...chosen.values()].sort((a,b)=>a.time-b.time);
 }
 function frameRefs(frames){const all=sortedFrames();return frames.map(f=>({ref:'F'+(all.findIndex(x=>x.id===f.id)+1),time:f.time,caption:f.caption||''}));}
 async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames = 12) {
@@ -2053,7 +2059,7 @@ async function aiAnalyze() {
       } catch { result = 'Ошибка парсинга JSON. Ответ:\n' + text.slice(0, 500); }
     }
 
-    state.analysis.aiResult=result; state.analysis.aiMode=mode; state.analysis.aiPrompt=customPrompt; state.analysis.aiUsedFrames=usedFrames; state.analysis.aiUpdatedAt=nowIso();
+    state.analysis.aiResult=text; state.analysis.aiMode=mode; state.analysis.aiPrompt=customPrompt; state.analysis.aiGranularity=granularity; state.analysis.aiUsedFrames=usedFrames; state.analysis.aiUpdatedAt=nowIso();
     scheduleSave();
     $('#aiStatus').textContent=result+'\nИспользованные кадры: '+(usedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ')||'нет');
     renderAIList();
@@ -2346,6 +2352,7 @@ async function init() {
   const restored = await loadStored();
   $('#aiPrompt').value=state.analysis.aiPrompt||'';
   if(state.analysis.aiMode)$('#aiMode').value=state.analysis.aiMode;
+  $('#aiGranularity').value=state.analysis.aiGranularity||'coarse';
   $('#aiStatus').textContent=state.analysis.aiResult||'';
   $('#coachPrompt').value=state.analysis.coachPrompt||'';
   $('#coachMode').value=state.analysis.coachMode||'general';
@@ -2353,6 +2360,8 @@ async function init() {
   $('#coachUseFrames').checked=state.analysis.coachUseFrames!==false;
   $('#coachReport').value=state.analysis.coachReport||'';
   $('#coachStatus').textContent=state.analysis.coachUpdatedAt?'Восстановлен сохранённый отчёт Coach.':'';
+  const persistAnalysisSettings=()=>{state.analysis.aiPrompt=$('#aiPrompt').value.slice(0,10000);state.analysis.aiMode=$('#aiMode').value;state.analysis.aiGranularity=$('#aiGranularity').value;state.analysis.coachPrompt=$('#coachPrompt').value.slice(0,10000);state.analysis.coachMode=$('#coachMode').value;state.analysis.coachFocus=$('#coachFocus').value;state.analysis.coachUseFrames=$('#coachUseFrames').checked;scheduleSave();};
+  ['aiPrompt','aiMode','aiGranularity','coachPrompt','coachMode','coachFocus','coachUseFrames'].forEach(id=>{const el=$('#'+id);el.addEventListener(el.type==='checkbox'?'change':'input',persistAnalysisSettings);if(el.type!=='checkbox')el.addEventListener('change',persistAnalysisSettings);});
   if (!state.projectId) state.projectId = uid();
 
   if (idb && state.frames.length) {
