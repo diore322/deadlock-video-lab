@@ -291,6 +291,8 @@ dialog:has(.preview){width:min(1000px,96vw)}
           <div><label class="lbl">API ключ Gemini</label><input id="aiKey" type="password" placeholder="AI Studio ключ"></div>
           <div><button class="primary" id="aiTestKey" style="width:auto;min-width:120px">Проверить ключ</button></div>
         </div>
+        <label class="check" style="margin-top:7px"><input type="checkbox" id="rememberApiKey"> Запомнить API-ключ на этом устройстве</label>
+        <div class="muted" style="font-size:11px">Ключ хранится только в локальном хранилище этого браузера, отдельно от JSON проекта. Это не зашифрованное хранилище: включай опцию только на личном устройстве.</div>
         <label class="lbl">Произвольный запрос к Gemini</label>
         <textarea id="aiPrompt" placeholder="Например: «Найди все ситуации, где игрок покидает линию раньше времени»"></textarea>
         <div class="row" style="margin-top:10px">
@@ -357,6 +359,7 @@ dialog:has(.preview){width:min(1000px,96vw)}
 const SCHEMA = 'deadlock-video-lab-2';
 const SCHEMA_VERSION = 1;
 const STORAGE_KEY = 'deadlock_video_lab_2.project';
+const API_KEY_STORAGE = 'deadlock_video_lab_2.gemini_api_key';
 const DB_NAME = 'deadlock_video_lab_2';
 const DB_VERSION = 2;
 const LIMITS = {
@@ -2207,6 +2210,36 @@ async function init() {
   setupUI();
   try { idb = await openDb(); }
   catch (e) { idb = null; toast('IndexedDB недоступна: видео и кадры не сохранятся после перезагрузки', 'err'); }
+
+  // Восстановление API-ключа только при явном согласии пользователя.
+  try {
+    const rememberedKey = localStorage.getItem(API_KEY_STORAGE);
+    if (rememberedKey) {
+      $('#aiKey').value = rememberedKey;
+      $('#rememberApiKey').checked = true;
+    }
+  } catch (e) { /* localStorage may be unavailable */ }
+  $('#rememberApiKey').addEventListener('change', () => {
+    try {
+      if ($('#rememberApiKey').checked) {
+        const key = $('#aiKey').value.trim();
+        if (!key) { $('#rememberApiKey').checked = false; toast('Сначала введи API-ключ', 'err'); return; }
+        localStorage.setItem(API_KEY_STORAGE, key);
+        toast('API-ключ сохранён на этом устройстве', 'ok');
+      } else {
+        localStorage.removeItem(API_KEY_STORAGE);
+        toast('Сохранённый API-ключ удалён с этого устройства', 'ok');
+      }
+    } catch (e) { toast('Не удалось сохранить API-ключ: ' + errText(e), 'err'); }
+  });
+  $('#aiKey').addEventListener('change', () => {
+    if (!$('#rememberApiKey').checked) return;
+    try {
+      const key = $('#aiKey').value.trim();
+      if (key) localStorage.setItem(API_KEY_STORAGE, key);
+      else localStorage.removeItem(API_KEY_STORAGE);
+    } catch (e) { toast('Не удалось сохранить API-ключ: ' + errText(e), 'err'); }
+  });
 
   // Инициализация AI режимов
   $('#aiMode').replaceChildren(
