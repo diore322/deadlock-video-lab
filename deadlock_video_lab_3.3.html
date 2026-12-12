@@ -1948,7 +1948,7 @@ function selectAnalysisFrames(frames, granularity='fine', maxFrames=12) {
 }
 function frameRefs(frames){const all=sortedFrames();return frames.map(f=>({ref:'F'+(all.findIndex(x=>x.id===f.id)+1),time:f.time,caption:f.caption||''}));}
 async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames = 12) {
-  const selected = selectAnalysisFrames(frames, granularity, maxFrames);
+  const selected = granularity === 'all' ? [...frames].filter(f=>f?.dataUrl).sort((a,b)=>a.time-b.time).slice(0,maxFrames) : selectAnalysisFrames(frames, granularity, maxFrames);
   const parts = [];
   const attachedIds = [];
   for (const frame of selected) {
