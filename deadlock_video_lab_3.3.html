@@ -1507,8 +1507,8 @@ function buildReport() {
   }
   L.push('');
 
-  L.push('## 8. Результат Gemini AI', state.analysis.aiResult || 'Анализ Gemini ещё не выполнялся.', state.analysis.aiUpdatedAt ? 'Обновлено: '+state.analysis.aiUpdatedAt : '', state.analysis.aiUsedFrames?.length ? 'Фактически использованные кадры: '+state.analysis.aiUsedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ') : 'Кадры Gemini не зафиксированы.', '');
-  L.push('## 9. Отчёт Deadlock Coach', state.analysis.coachReport || 'Отчёт Coach ещё не сформирован.', state.analysis.coachUpdatedAt ? 'Обновлено: '+state.analysis.coachUpdatedAt : '', state.analysis.coachUsedFrames?.length ? 'Фактически использованные кадры: '+state.analysis.coachUsedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ') : 'Кадры Coach не зафиксированы.', '');
+  L.push('## 8. Результат Gemini AI', state.analysis.aiResult || 'Анализ Gemini ещё не выполнялся.', state.analysis.aiUpdatedAt ? 'Обновлено: '+state.analysis.aiUpdatedAt : '', state.analysis.aiUsedFrames?.length ? 'Фактически использованные кадры: '+state.analysis.aiUsedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ') : 'Кадры Gemini не зафиксированы.', 'Контекст: сохранённые кадры в пределах ±10 секунд от опорных моментов.', '');
+  L.push('## 9. Отчёт Deadlock Coach', state.analysis.coachReport || 'Отчёт Coach ещё не сформирован.', state.analysis.coachUpdatedAt ? 'Обновлено: '+state.analysis.coachUpdatedAt : '', state.analysis.coachUsedFrames?.length ? 'Фактически использованные кадры: '+state.analysis.coachUsedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ') : 'Кадры Coach не зафиксированы.', 'Контекст: сохранённые кадры в пределах ±10 секунд от опорных моментов.', '');
   L.push('## 10. База знаний Deadlock', state.analysis.knowledge?.build ? 'Сборка игровых данных: '+state.analysis.knowledge.build : 'Версия базы игровых данных не подтверждена.', state.analysis.knowledge?.source || '', '');
   L.push('## 11. Итоговый комментарий пользователя', v(state.meta.finalComment, 'не заполнено'), '');
 
@@ -2023,6 +2023,7 @@ async function aiAnalyze() {
     const prompt = buildGeminiPrompt(sortedEvents(),sortedNotes(),frames,{...state.meta,duration:state.duration},mode,granularity,customPrompt);
     const parts = await makeGeminiParts(prompt,frames,'all',12);
     const usedFrames = frameRefs(frames.filter(f=>parts.usedFrameIds.includes(f.id)));
+    $('#aiStatus').textContent='Подготовлено изображений: '+usedFrames.length+'. Контекст ±10 секунд от опорных кадров.';
 
     const data = await aiFetch(`/models/${GEMINI_MODEL}:generateContent`, {
       contents: [{ parts }],
@@ -2122,7 +2123,7 @@ function buildCoachPrompt(events, notes, frames, meta, mode, focus, customPrompt
     ? '\n\nДополнительные инструкции игрока:\n' + customPrompt.trim()
     : '\n\nИгрок не добавил дополнительных инструкций.';
 
-  const knowledgeBlock=knowledge?.heroData?'\n\nДАННЫЕ ГЕРОЯ ИЗ ИГРОВЫХ ФАЙЛОВ: '+JSON.stringify(knowledge.heroData).slice(0,14000):'\n\nТочные данные героя не загружены: не выдумывай числовые характеристики, перезарядки, стоимость или детали патча.';
+  const knowledgeBlock=(knowledge?.heroData?'\n\nДАННЫЕ ГЕРОЯ ИЗ ИГРОВЫХ ФАЙЛОВ: '+JSON.stringify(knowledge.heroData).slice(0,10000):'\n\nТочные данные героя не загружены.')+(knowledge?.itemCatalog?'\n\nКАТАЛОГ ПРЕДМЕТОВ ИЗ ИГРОВЫХ ФАЙЛОВ (выборка): '+knowledge.itemCatalog:'')+'\nНе выдумывай числовые характеристики, стоимость, перезарядки и детали патча; если точное поле отсутствует, укажи это. Источники данных: '+(knowledge?.source||'https://deadlock-data-api.iainfox.dev/')+'; официальные обновления: https://steamcommunity.com/app/1422450/announcements/.';
   const protocol='\n\nПРОТОКОЛ: сначала перечисли наблюдаемые факты с кадрами/таймкодами; отдельно обозначь интерпретацию. Для каждого совета дай Факт / Анализ / Рекомендация / Основание. Проверь релевантность механик Souls, парирования, рывков/перемещения, способностей и предметов, линий, Guardian/Walker, Mid-Boss/Rejuvenator, Soul Urn и Unstable Rift. Не смешивай Urn и Unstable Rift. Не повторяй шаблонный совет «занимай хайграунд», если кадр не подтверждает преимущество. Не делай выводов о невидимых ресурсах, предметах и позициях; при нехватке данных так и скажи.';
   return `Ты — DEADLOCK COACH. Проанализируй матч и дай конкретные рекомендации.
 
@@ -2231,17 +2232,26 @@ function renderCoachReport() {
 
 async function fetchDeadlockKnowledge(heroName) {
   const source='https://deadlock-data-api.iainfox.dev/';
-  if(!heroName?.trim())return {heroData:null,build:'',fetchedAt:nowIso(),source};
-  const slug=heroName.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  try { const res=await fetch(source+'heroes/'+encodeURIComponent(slug),{headers:{Accept:'application/json'}}); if(!res.ok)throw Error('HTTP '+res.status); const data=await res.json(); const meta=data?._metadata||data?.metadata||{}; return {heroData:data?.hero||data?.data||data,build:String(meta.build_id||meta.build||data.build_id||''),fetchedAt:nowIso(),source:source+'heroes/'+slug}; }
-  catch(e){console.warn('Deadlock data unavailable',e);return {heroData:null,build:'',fetchedAt:nowIso(),source:source+' (недоступен)'};}
+  const slug=heroName?.trim()?heroName.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''):'';
+  const [heroResult,itemResult]=await Promise.allSettled([
+    slug?fetch(source+'heroes/'+encodeURIComponent(slug),{headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)throw Error('hero HTTP '+r.status);return r.json()}):Promise.resolve(null),
+    fetch(source+'items',{headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)throw Error('items HTTP '+r.status);return r.json()})
+  ]);
+  const heroData=heroResult.status==='fulfilled'?(heroResult.value?.hero||heroResult.value?.data||heroResult.value):null;
+  const itemJson=itemResult.status==='fulfilled'?itemResult.value:null;
+  const itemRoot=itemJson?.items||itemJson?.data||itemJson;
+  const itemValues=Array.isArray(itemRoot)?itemRoot:Object.values(itemRoot||{});
+  const itemCatalog=itemValues.slice(0,180).map(x=>{if(!x||typeof x!=='object')return null;const out={};for(const k of ['name','item_name','class_name','description','desc','cost','soul_cost','tier','slot','slot_type','activation','is_active'])if(x[k]!==undefined)out[k]=x[k];return Object.keys(out).length?out:null;}).filter(Boolean);
+  const meta=(heroResult.status==='fulfilled'?(heroResult.value?._metadata||heroResult.value?.metadata:{}))||(itemJson?._metadata||itemJson?.metadata||{});
+  const build=String(meta?.build_id||meta?.build||heroResult.value?.build_id||itemJson?.build_id||'');
+  return {heroData,itemCatalog:itemCatalog.length?JSON.stringify(itemCatalog).slice(0,14000):'',build,fetchedAt:nowIso(),source:source+(slug?'heroes/'+slug:'')+' + items'};
 }
 
 async function coachCopy() {
   await copyText($('#coachReport').value);
 }
 async function coachDl() {
-  download(`deadlock_coach_${stamp()}.txt`, new Blob([$('#coachReport').value], { type: 'text/plain;charset=utf-8' }));
+  download(nextNumberedFilename('report','Отчёт','txt'), new Blob([$('#coachReport').value], { type: 'text/plain;charset=utf-8' }));
   toast('Отчёт Coach сохранён', 'ok');
 }
 
