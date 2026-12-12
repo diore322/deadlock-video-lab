@@ -405,6 +405,7 @@ const state = {
   filterType: 'ALL',
   noteCat: 'ALL',
   noteSearch: '',
+  analysis: { aiResult:'', aiMode:'none', aiPrompt:'', aiUsedFrames:[], aiUpdatedAt:'', coachReport:'', coachMode:'general', coachFocus:'all', coachPrompt:'', coachUseFrames:true, coachUsedFrames:[], coachUpdatedAt:'', knowledge:{build:'',hero:'',fetchedAt:'',source:''} },
 };
 
 const video = document.getElementById('video');
@@ -690,6 +691,7 @@ async function sanitizeProject(d) {
     meta, events, notes, frames,
     rejectedFrames,
     rejectReason: reasons[0] || '',
+    analysis: (() => { const a=isObj(d.analysis)?d.analysis:{}; const refs=x=>Array.isArray(x)?x.slice(0,12).filter(isObj).map(f=>({time:cleanTime(f.time),ref:str(f.ref,12),caption:str(f.caption,300)})):[]; const k=isObj(a.knowledge)?a.knowledge:{}; return { aiResult:str(a.aiResult,100000),aiMode:['none','events','summary'].includes(a.aiMode)?a.aiMode:'none',aiPrompt:str(a.aiPrompt,10000),aiUsedFrames:refs(a.aiUsedFrames),aiUpdatedAt:str(a.aiUpdatedAt,40),coachReport:str(a.coachReport,100000),coachMode:['general','mechanical','economic'].includes(a.coachMode)?a.coachMode:'general',coachFocus:['all','positioning','mechanics','economy','teamfights','map','objectives'].includes(a.coachFocus)?a.coachFocus:'all',coachPrompt:str(a.coachPrompt,10000),coachUseFrames:a.coachUseFrames!==false,coachUsedFrames:refs(a.coachUsedFrames),coachUpdatedAt:str(a.coachUpdatedAt,40),knowledge:{build:str(k.build,40),hero:str(k.hero,100),fetchedAt:str(k.fetchedAt,40),source:str(k.source,500)} }; })(),
   };
 }
 
@@ -699,6 +701,7 @@ function applyProjectData(c) {
   state.events = c.events;
   state.notes = c.notes;
   state.frames = c.frames;
+  if (c.analysis) state.analysis = { ...state.analysis, ...c.analysis };
 }
 
 /* ================= IndexedDB ================= */
@@ -819,6 +822,7 @@ function buildAutosave() {
     events: state.events,
     notes: state.notes,
     frames: state.frames.map(({ id, time, caption, comment, createdAt }) => ({ id, time, caption, comment, createdAt })),
+    analysis: state.analysis,
   };
 }
 
@@ -866,7 +870,7 @@ function exportProject() {
     notes: state.notes.map(n => ({ ...n, timecode: fmt(n.time) })),
     frames: sortedFrames().map((f, i) => ({ ref: 'F' + (i + 1), ...f, persisted: undefined, timecode: fmt(f.time) })),
   };
-  download(`deadlock_project_${stamp()}.json`, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  download(nextNumberedFilename('project', 'Проект', 'json'), new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   toast('Проект сохранён в JSON', 'ok');
 }
 
@@ -913,6 +917,20 @@ async function importJsonFile(file) {
   }
   warnings.forEach(w => toast(w, 'err'));
   if (!clean.rejectedFrames && res.ok && !warnings.length) toast(msg, 'ok');
+}
+
+function exportReportJson() {
+  const report={schema:SCHEMA,version:SCHEMA_VERSION,exportedAt:nowIso(),match:{...state.meta,videoName:state.videoName,duration:state.duration},events:sortedEvents().map(e=>({...e,timecode:fmt(e.time)})),notes:sortedNotes().map(n=>({...n,timecode:fmt(n.time)})),frames:sortedFrames().map((f,i)=>({ref:'F'+(i+1),time:f.time,timecode:fmt(f.time),caption:f.caption,comment:f.comment,hasImage:!!f.dataUrl})),analysis:state.analysis,report:buildReport()};
+  download(nextNumberedFilename('report','Отчёт','json'),new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  toast('JSON-отчёт сохранён','ok');
+}
+function nextNumberedFilename(kind,label,ext) {
+  const key='deadlock_video_lab_3_3_'+kind+'_counter'; let n=0;
+  try{n=Math.max(0,Number(localStorage.getItem(key))||0)}catch{}
+  n++; try{localStorage.setItem(key,String(n))}catch{}
+  const suggested=label+' '+n; const chosen=prompt('Имя файла (без расширения):',suggested);
+  const base=(chosen===null?suggested:chosen).trim().replace(/[\\/:*?"<>|]/g,'_').slice(0,100)||suggested;
+  return base+'.'+ext;
 }
 
 function hasData() {
@@ -1488,7 +1506,10 @@ function buildReport() {
   }
   L.push('');
 
-  L.push('## 8. Итоговый комментарий пользователя', v(state.meta.finalComment, 'не заполнено'), '');
+  L.push('## 8. Результат Gemini AI', state.analysis.aiResult || 'Анализ Gemini ещё не выполнялся.', state.analysis.aiUpdatedAt ? 'Обновлено: '+state.analysis.aiUpdatedAt : '', state.analysis.aiUsedFrames?.length ? 'Фактически использованные кадры: '+state.analysis.aiUsedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ') : 'Кадры Gemini не зафиксированы.', '');
+  L.push('## 9. Отчёт Deadlock Coach', state.analysis.coachReport || 'Отчёт Coach ещё не сформирован.', state.analysis.coachUpdatedAt ? 'Обновлено: '+state.analysis.coachUpdatedAt : '', state.analysis.coachUsedFrames?.length ? 'Фактически использованные кадры: '+state.analysis.coachUsedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ') : 'Кадры Coach не зафиксированы.', '');
+  L.push('## 10. База знаний Deadlock', state.analysis.knowledge?.build ? 'Сборка игровых данных: '+state.analysis.knowledge.build : 'Версия базы игровых данных не подтверждена.', state.analysis.knowledge?.source || '', '');
+  L.push('## 11. Итоговый комментарий пользователя', v(state.meta.finalComment, 'не заполнено'), '');
 
   L.push('---',
     'Отчёт содержит только отметки, заметки, кадры и описания, введённые пользователем. Игровые события не добавлялись автоматически.');
@@ -1805,10 +1826,10 @@ function setupUI() {
   });
   $('#btnCopyReport').onclick = () => copyText(buildReport());
   $('#btnDlTxt').onclick = () => {
-    download(`deadlock_coach_report_${stamp()}.txt`, new Blob([buildReport()], { type: 'text/plain;charset=utf-8' }));
+    download(nextNumberedFilename('report','Отчёт','txt'), new Blob([buildReport()], { type: 'text/plain;charset=utf-8' }));
     toast('TXT-отчёт сохранён', 'ok');
   };
-  $('#btnDlJson').onclick = exportProject;
+  $('#btnDlJson').onclick = exportReportJson;
 
   // Проект
   $('#btnSaveJson').onclick = exportProject;
@@ -1841,6 +1862,9 @@ function setupUI() {
     }
   };
 
+  // Восстановление параметров и результатов AI/Coach после загрузки проекта
+  $('#aiPrompt').value=state.analysis.aiPrompt||''; if(state.analysis.aiMode)$('#aiMode').value=state.analysis.aiMode; $('#aiStatus').textContent=state.analysis.aiResult||'';
+  $('#coachPrompt').value=state.analysis.coachPrompt||''; $('#coachMode').value=state.analysis.coachMode||'general'; $('#coachFocus').value=state.analysis.coachFocus||'all'; $('#coachUseFrames').checked=state.analysis.coachUseFrames!==false; $('#coachReport').value=state.analysis.coachReport||'';
   // Coach
   $('#coachAnalyze').onclick = coachAnalyze;
   $('#coachCopy').onclick = coachCopy;
@@ -1908,16 +1932,16 @@ async function aiFetch(endpoint, body, apiKey, signal = aiAbortController?.signa
   return res.json();
 }
 
+function selectAnalysisFrames(frames, granularity='fine', maxFrames=12) {
+  const available=[...frames].filter(f=>f?.dataUrl).sort((a,b)=>a.time-b.time); if(!available.length)return [];
+  const interval=granularity==='coarse'?10:granularity==='fine'?1:0; const anchors=[]; let last=-Infinity;
+  for(const f of available){if(!anchors.length||interval===0||f.time>=last+interval){anchors.push(f);last=f.time;}}
+  const chosen=new Map(); for(const anchor of anchors){for(const f of available.filter(x=>Math.abs(x.time-anchor.time)<=10)){chosen.set(f.id,f);if(chosen.size>=maxFrames)break;}if(chosen.size>=maxFrames)break;}
+  return [...chosen.values()].sort((a,b)=>a.time-b.time).slice(0,maxFrames);
+}
+function frameRefs(frames){const all=sortedFrames();return frames.map(f=>({ref:'F'+(all.findIndex(x=>x.id===f.id)+1),time:f.time,caption:f.caption||''}));}
 async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames = 12) {
-  const stepSeconds = granularity === 'all' ? 0 : (granularity === 'fine' ? 1 : 10);
-  const selected = [];
-  let nextTime = -Infinity;
-  for (const frame of [...frames].sort((a, b) => a.time - b.time)) {
-    if (!frame.dataUrl || frame.time < nextTime) continue;
-    selected.push(frame);
-    nextTime = frame.time + stepSeconds;
-    if (selected.length >= maxFrames) break;
-  }
+  const selected = selectAnalysisFrames(frames, granularity, maxFrames);
   const parts = [{ text: prompt + (selected.length
     ? `\n\nК изображениям приложены ${selected.length} сохранённых кадров. Учитывай их визуальное содержимое и таймкоды.`
     : '\n\nИзображения кадров не сохранены; не делай выводов о визуальных событиях, которых нет в отметках и заметках.') }];
@@ -1945,14 +1969,12 @@ async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames =
   }
   return parts;
 }
-function buildGeminiPrompt(events, notes, frames, videoMeta, mode, granularity) {
-  const frameStep = granularity === 'fine' ? 1 : 10;
-  const sampledFrames = frames.filter((f, i) => i % frameStep === 0).slice(0, 20);
-
-  const context = `Видео матча Deadlock. Длительность: ${videoMeta.duration ? fmt(videoMeta.duration) : 'неизвестна'}. Герой: ${videoMeta.hero || 'не указан'}.`;
+function buildGeminiPrompt(events, notes, frames, videoMeta, mode, granularity, customPrompt='') {
+  const sampledFrames = frames;
+  const context = `Видео матча Deadlock. Название: ${videoMeta.matchName||'не указано'}. Длительность: ${videoMeta.duration?fmt(videoMeta.duration):'неизвестна'}. Герой: ${videoMeta.hero||'не указан'}. Результат: ${videoMeta.result||'не указан'}. Описание: ${videoMeta.description||'нет'}.`;
 
   const framesDesc = sampledFrames.length
-    ? 'Ключевые кадры: ' + sampledFrames.map((f, i) => `F${i+1}@${fmt(f.time)}`).join(', ')
+    ? 'Кадры, которые будут приложены: ' + sampledFrames.map(f => `F${sortedFrames().findIndex(x=>x.id===f.id)+1}@${fmt(f.time)}`).join(', ') + '. Для каждого опорного момента учитывай только реально сохранённые кадры в окне ±10 секунд.'
     : 'Кадров нет.';
 
   const eventsDesc = events.length
@@ -1969,7 +1991,8 @@ function buildGeminiPrompt(events, notes, frames, videoMeta, mode, granularity) 
   } else if (mode === 'summary') {
     instruction = `Дай краткую текстовую сводку матча: общая картина, ключевые моменты, сильные/слабые стороны.`;
   }
-  return `${context}\n\n${framesDesc}\n\n${eventsDesc}\n\n${notesDesc}\n\n${instruction}`;
+  const custom=customPrompt.trim()?'\n\nДОПОЛНИТЕЛЬНЫЙ ЗАПРОС ПОЛЬЗОВАТЕЛЯ (дополняет, не заменяет контекст):\n'+customPrompt.trim():'';
+  return `${context}\n\n${framesDesc}\n\n${eventsDesc}\n\n${notesDesc}\n\n${instruction}${custom}`;
 }
 
 async function aiAnalyze() {
@@ -1987,13 +2010,10 @@ async function aiAnalyze() {
   aiAbortController = new AbortController();
 
   try {
-    const frames = sortedFrames();
-    const prompt = customPrompt || buildGeminiPrompt(
-      sortedEvents(), sortedNotes(), frames,
-      { duration: state.duration, hero: state.meta.hero },
-      mode, granularity
-    );
-    const parts = await makeGeminiParts(prompt, frames, granularity);
+    const frames = selectAnalysisFrames(sortedFrames(), granularity, 12);
+    const prompt = buildGeminiPrompt(sortedEvents(),sortedNotes(),frames,{...state.meta,duration:state.duration},mode,granularity,customPrompt);
+    const parts = await makeGeminiParts(prompt,frames,'all',12);
+    const usedFrames = frameRefs(frames);
 
     const data = await aiFetch(`/models/${GEMINI_MODEL}:generateContent`, {
       contents: [{ parts }],
@@ -2030,7 +2050,9 @@ async function aiAnalyze() {
       } catch { result = 'Ошибка парсинга JSON. Ответ:\n' + text.slice(0, 500); }
     }
 
-    $('#aiStatus').textContent = result;
+    state.analysis.aiResult=result; state.analysis.aiMode=mode; state.analysis.aiPrompt=customPrompt; state.analysis.aiUsedFrames=usedFrames; state.analysis.aiUpdatedAt=nowIso();
+    scheduleSave();
+    $('#aiStatus').textContent=result+'\nИспользованные кадры: '+(usedFrames.map(f=>f.ref+' ['+fmt(f.time)+']').join(', ')||'нет');
     renderAIList();
     toast('AI-анализ завершён', 'ok');
   } catch (e) {
@@ -2067,10 +2089,11 @@ function renderAIList() {
 }
 
 /* ================= DEADLOCK COACH (Layer B) ================= */
-function buildCoachPrompt(events, notes, frames, meta, mode, focus, customPrompt = '') {
+function buildCoachPrompt(events, notes, frames, meta, mode, focus, customPrompt = '', knowledge = null) {
   const evs = events.length ? events.map(e => `[${fmt(e.time)}] ${typeLabel(e.type)}${e.title ? ' — ' + e.title : ''}`).join('\n') : '—';
   const nts = notes.length ? notes.map(n => `[${fmt(n.time)}] ${n.category}: ${n.text}`).join('\n') : '—';
-  const frs = frames.length ? frames.map((f, i) => `F${i+1} [${fmt(f.time)}]${f.caption ? ' ' + f.caption : ''}`).join('\n') : '—';
+  const allFrames=sortedFrames();
+  const frs = frames.length ? frames.map(f => `F${allFrames.findIndex(x=>x.id===f.id)+1} [${fmt(f.time)}]${f.caption ? ' ' + f.caption : ''}`).join('\n') : '—';
 
   const modeInstr = {
     general: 'Режим тренера: общий разбор матча.',
@@ -2090,6 +2113,8 @@ function buildCoachPrompt(events, notes, frames, meta, mode, focus, customPrompt
     ? '\n\nДополнительные инструкции игрока:\n' + customPrompt.trim()
     : '\n\nИгрок не добавил дополнительных инструкций.';
 
+  const knowledgeBlock=knowledge?.heroData?'\n\nДАННЫЕ ГЕРОЯ ИЗ ИГРОВЫХ ФАЙЛОВ: '+JSON.stringify(knowledge.heroData).slice(0,14000):'\n\nТочные данные героя не загружены: не выдумывай числовые характеристики, перезарядки, стоимость или детали патча.';
+  const protocol='\n\nПРОТОКОЛ: сначала перечисли наблюдаемые факты с кадрами/таймкодами; отдельно обозначь интерпретацию. Для каждого совета дай Факт / Анализ / Рекомендация / Основание. Проверь релевантность механик Souls, парирования, рывков/перемещения, способностей и предметов, линий, Guardian/Walker, Mid-Boss/Rejuvenator, Soul Urn и Unstable Rift. Не смешивай Urn и Unstable Rift. Не повторяй шаблонный совет «занимай хайграунд», если кадр не подтверждает преимущество. Не делай выводов о невидимых ресурсах, предметах и позициях; при нехватке данных так и скажи.';
   return `Ты — DEADLOCK COACH. Проанализируй матч и дай конкретные рекомендации.
 
 Информация о матче:
@@ -2109,6 +2134,8 @@ ${frs}
 
 ${modeInstr}
 ${focusInstr}
+${knowledgeBlock}
+${protocol}
 
 ОБЯЗАТЕЛЬНО: если к запросу приложены изображения, визуально изучи каждое изображение отдельно. Для каждого использованного кадра укажи его номер и таймкод. Не утверждай, что видел детали, которых нельзя уверенно разобрать. Разделяй наблюдаемые факты и предположения. Если изображения не приложены, прямо напиши, что анализ основан только на текстовых отметках и заметках, и не выдумывай содержимое кадров.
 ${userInstructions}
@@ -2147,18 +2174,14 @@ async function coachAnalyze() {
   coachAbortController = new AbortController();
 
   try {
-    const frames = sortedFrames();
-    const useFrames = $('#coachUseFrames').checked;
-    const prompt = buildCoachPrompt(
-      sortedEvents(), sortedNotes(), frames, state.meta, mode, focus,
-      $('#coachPrompt').value
-    );
-    const coachFrames = useFrames ? frames : [];
-    if (useFrames && !coachFrames.length) {
-      throw new Error('В галерее нет сохранённых кадров. Добавь кадры или отключи передачу изображений.');
-    }
-    const parts = await makeGeminiParts(prompt, coachFrames, 'all', 12);
-    const attachedImages = parts.filter(part => part.inlineData && part.inlineData.data).length;
+    const useFrames=$('#coachUseFrames').checked;
+    const coachFrames=useFrames?selectAnalysisFrames(sortedFrames(),'all',12):[];
+    if(useFrames&&!coachFrames.length)throw new Error('В галерее нет сохранённых кадров с изображениями.');
+    const knowledge=await fetchDeadlockKnowledge(state.meta.hero);
+    const prompt=buildCoachPrompt(sortedEvents(),sortedNotes(),coachFrames,{...state.meta,duration:state.duration},mode,focus,$('#coachPrompt').value,knowledge);
+    const parts=await makeGeminiParts(prompt,coachFrames,'all',12);
+    const attachedImages=parts.filter(part=>part.inlineData&&part.inlineData.data).length;
+    const usedFrames=frameRefs(coachFrames);
     if (useFrames && attachedImages === 0) {
       throw new Error('Не удалось подготовить изображения кадров для отправки. Проверь, что кадры сохранены в галерее.');
     }
@@ -2174,10 +2197,11 @@ async function coachAnalyze() {
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (!text) throw new Error('Пустой ответ от Gemini');
 
-    $('#coachReport').value = text;
-    $('#coachStatus').textContent = attachedImages
-      ? 'Готово. Coach получил ' + attachedImages + ' изображений.'
-      : 'Готово. Coach работал по текстовым данным без изображений.';
+    $('#coachReport').value=text;
+    state.analysis.coachReport=text; state.analysis.coachMode=mode; state.analysis.coachFocus=focus; state.analysis.coachPrompt=$('#coachPrompt').value; state.analysis.coachUseFrames=useFrames; state.analysis.coachUsedFrames=usedFrames; state.analysis.coachUpdatedAt=nowIso();
+    state.analysis.knowledge={build:knowledge?.build||'',hero:state.meta.hero||'',fetchedAt:knowledge?.fetchedAt||'',source:knowledge?.source||'https://deadlock-data-api.iainfox.dev/'};
+    scheduleSave();
+    $('#coachStatus').textContent=(attachedImages?'Готово. Coach получил '+attachedImages+' изображений.':'Готово. Coach работал без изображений.')+(usedFrames.length?' Кадры: '+usedFrames.map(f=>f.ref+' '+fmt(f.time)).join(', '):'');
     toast('Рекомендации Coach получены', 'ok');
   } catch (e) {
     if (e.name === 'AbortError') $('#coachStatus').textContent = 'Отменено.';
@@ -2192,10 +2216,16 @@ async function coachAnalyze() {
 }
 
 function renderCoachReport() {
-  // Создаём placeholder если отчёта нет
-  if (!$('#coachReport').value) {
-    $('#coachReport').placeholder = 'Нажмите «Получить рекомендации Coach» после выбора режима и фокуса. Можно добавить собственные инструкции выше.';
-  }
+  if(!$('#coachReport').value)$('#coachReport').value=state.analysis.coachReport||'';
+  if(!$('#coachReport').value)$('#coachReport').placeholder='Нажмите «Получить рекомендации Coach» после выбора режима и фокуса.';
+}
+
+async function fetchDeadlockKnowledge(heroName) {
+  const source='https://deadlock-data-api.iainfox.dev/';
+  if(!heroName?.trim())return {heroData:null,build:'',fetchedAt:nowIso(),source};
+  const slug=heroName.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  try { const res=await fetch(source+'heroes/'+encodeURIComponent(slug),{headers:{Accept:'application/json'}}); if(!res.ok)throw Error('HTTP '+res.status); const data=await res.json(); const meta=data?._metadata||data?.metadata||{}; return {heroData:data?.hero||data?.data||data,build:String(meta.build_id||meta.build||data.build_id||''),fetchedAt:nowIso(),source:source+'heroes/'+slug}; }
+  catch(e){console.warn('Deadlock data unavailable',e);return {heroData:null,build:'',fetchedAt:nowIso(),source:source+' (недоступен)'};}
 }
 
 async function coachCopy() {
