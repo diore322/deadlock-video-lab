@@ -920,7 +920,7 @@ async function importJsonFile(file) {
 }
 
 function exportReportJson() {
-  const report={schema:SCHEMA,version:SCHEMA_VERSION,exportedAt:nowIso(),match:{...state.meta,videoName:state.videoName,duration:state.duration},events:sortedEvents().map(e=>({...e,timecode:fmt(e.time)})),notes:sortedNotes().map(n=>({...n,timecode:fmt(n.time)})),frames:sortedFrames().map((f,i)=>({ref:'F'+(i+1),time:f.time,timecode:fmt(f.time),caption:f.caption,comment:f.comment,hasImage:!!f.dataUrl})),analysis:state.analysis,report:buildReport()};
+  const report={schema:'deadlock-video-lab-report',version:1,exportedAt:nowIso(),match:{...state.meta,videoName:state.videoName,duration:state.duration},events:sortedEvents().map(e=>({...e,timecode:fmt(e.time)})),notes:sortedNotes().map(n=>({...n,timecode:fmt(n.time)})),frames:sortedFrames().map((f,i)=>({ref:'F'+(i+1),time:f.time,timecode:fmt(f.time),caption:f.caption,comment:f.comment,hasImage:!!f.dataUrl})),analysis:state.analysis,report:buildReport()};
   download(nextNumberedFilename('report','Отчёт','json'),new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
   toast('JSON-отчёт сохранён','ok');
 }
@@ -934,7 +934,7 @@ function nextNumberedFilename(kind,label,ext) {
 }
 
 function hasData() {
-  return state.events.length || state.notes.length || state.frames.length || Object.values(state.meta).some(Boolean);
+  return state.events.length || state.notes.length || state.frames.length || Object.values(state.meta).some(Boolean) || !!state.analysis.aiResult || !!state.analysis.coachReport;
 }
 
 async function clearProject() {
@@ -942,6 +942,7 @@ async function clearProject() {
   const oldId = state.projectId;
   state.events = []; state.notes = []; state.frames = [];
   state.meta = { matchName: '', hero: '', result: '', description: '', finalComment: '' };
+  state.analysis = { aiResult:'', aiMode:'none', aiPrompt:'', aiUsedFrames:[], aiUpdatedAt:'', coachReport:'', coachMode:'general', coachFocus:'all', coachPrompt:'', coachUseFrames:true, coachUsedFrames:[], coachUpdatedAt:'', knowledge:{build:'',hero:'',fetchedAt:'',source:''} };
   state.videoName = '';
   state.duration = 0;
   localStorage.removeItem(STORAGE_KEY);
@@ -1942,9 +1943,8 @@ function selectAnalysisFrames(frames, granularity='fine', maxFrames=12) {
 function frameRefs(frames){const all=sortedFrames();return frames.map(f=>({ref:'F'+(all.findIndex(x=>x.id===f.id)+1),time:f.time,caption:f.caption||''}));}
 async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames = 12) {
   const selected = selectAnalysisFrames(frames, granularity, maxFrames);
-  const parts = [{ text: prompt + (selected.length
-    ? `\n\nК изображениям приложены ${selected.length} сохранённых кадров. Учитывай их визуальное содержимое и таймкоды.`
-    : '\n\nИзображения кадров не сохранены; не делай выводов о визуальных событиях, которых нет в отметках и заметках.') }];
+  const parts = [];
+  const attachedIds = [];
   for (const frame of selected) {
     if (!/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.test(frame.dataUrl)) continue;
     try {
@@ -1963,10 +1963,13 @@ async function makeGeminiParts(prompt, frames, granularity = 'fine', maxFrames =
       if (!encoded) continue;
       parts.push({ text: `Кадр на таймкоде ${fmt(frame.time)}:` });
       parts.push({ inlineData: { mimeType: 'image/jpeg', data: encoded[1] } });
+      attachedIds.push(frame.id);
     } catch (err) {
       console.warn('Не удалось подготовить кадр для Gemini:', err);
     }
   }
+  parts.unshift({text: prompt + (attachedIds.length ? `\n\nФактически подготовлено и приложено изображений: ${attachedIds.length}. Используй только перечисленные ниже сохранённые кадры.` : '\n\nИзображения не удалось подготовить или они отсутствуют. Не делай визуальных выводов.')});
+  parts.usedFrameIds=attachedIds;
   return parts;
 }
 function buildGeminiPrompt(events, notes, frames, videoMeta, mode, granularity, customPrompt='') {
@@ -2013,12 +2016,12 @@ async function aiAnalyze() {
     const frames = selectAnalysisFrames(sortedFrames(), granularity, 12);
     const prompt = buildGeminiPrompt(sortedEvents(),sortedNotes(),frames,{...state.meta,duration:state.duration},mode,granularity,customPrompt);
     const parts = await makeGeminiParts(prompt,frames,'all',12);
-    const usedFrames = frameRefs(frames);
+    const usedFrames = frameRefs(frames.filter(f=>parts.usedFrameIds.includes(f.id)));
 
     const data = await aiFetch(`/models/${GEMINI_MODEL}:generateContent`, {
       contents: [{ parts }],
       generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: 'MEDIUM' } }
-    }, apiKey);
+    }, apiKey, aiAbortController.signal);
 
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (!text) throw new Error('Пустой ответ от Gemini');
@@ -2181,7 +2184,7 @@ async function coachAnalyze() {
     const prompt=buildCoachPrompt(sortedEvents(),sortedNotes(),coachFrames,{...state.meta,duration:state.duration},mode,focus,$('#coachPrompt').value,knowledge);
     const parts=await makeGeminiParts(prompt,coachFrames,'all',12);
     const attachedImages=parts.filter(part=>part.inlineData&&part.inlineData.data).length;
-    const usedFrames=frameRefs(coachFrames);
+    const usedFrames=frameRefs(coachFrames.filter(f=>parts.usedFrameIds.includes(f.id)));
     if (useFrames && attachedImages === 0) {
       throw new Error('Не удалось подготовить изображения кадров для отправки. Проверь, что кадры сохранены в галерее.');
     }
@@ -2341,6 +2344,15 @@ async function init() {
     h('option', { value: 'objectives', text: 'Цели и объекты' }));
 
   const restored = await loadStored();
+  $('#aiPrompt').value=state.analysis.aiPrompt||'';
+  if(state.analysis.aiMode)$('#aiMode').value=state.analysis.aiMode;
+  $('#aiStatus').textContent=state.analysis.aiResult||'';
+  $('#coachPrompt').value=state.analysis.coachPrompt||'';
+  $('#coachMode').value=state.analysis.coachMode||'general';
+  $('#coachFocus').value=state.analysis.coachFocus||'all';
+  $('#coachUseFrames').checked=state.analysis.coachUseFrames!==false;
+  $('#coachReport').value=state.analysis.coachReport||'';
+  $('#coachStatus').textContent=state.analysis.coachUpdatedAt?'Восстановлен сохранённый отчёт Coach.':'';
   if (!state.projectId) state.projectId = uid();
 
   if (idb && state.frames.length) {
