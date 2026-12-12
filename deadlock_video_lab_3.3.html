@@ -1942,7 +1942,7 @@ function selectAnalysisFrames(frames, granularity='fine', maxFrames=12) {
   const chosen=new Map();
   for(const anchor of anchors)chosen.set(anchor.id,anchor);
   const queues=anchors.map(anchor=>available.filter(f=>f.id!==anchor.id&&Math.abs(f.time-anchor.time)<=10).sort((a,b)=>Math.abs(a.time-anchor.time)-Math.abs(b.time-anchor.time)));
-  while(chosen.size<maxFrames&&queues.some(q=>q.length))for(const q of queues){while(q.length&&chosen.has(q[0].id))q.shift();if(q.length&&chosen.size<maxFrames)chosen.set(q.shift().id,available.find(f=>f.id===q[0]?.id)||null);}
+  while(chosen.size<maxFrames&&queues.some(q=>q.length))for(const q of queues){while(q.length&&chosen.has(q[0].id))q.shift();if(q.length&&chosen.size<maxFrames){const candidate=q.shift();chosen.set(candidate.id,candidate);}}
   const valid=[...chosen.values()].filter(Boolean);
   return valid.sort((a,b)=>a.time-b.time).slice(0,maxFrames);
 }
